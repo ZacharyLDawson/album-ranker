@@ -16,3 +16,6 @@ A single-file HTML/CSS/JavaScript web app for ranking album tracks and exporting
 2. Search for an album (or expand **Enter an album by hand**).
 3. Rate the tracks, optionally pick a `♫` track or upload an audio file, choose your format and duration, and click **Make ranking video**.
 4. Preview and download the generated `.mp4` / `.webm` video.
+
+## Credits
+Built with assistance from Claude and Google Antigravity.
