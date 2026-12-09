@@ -1,9 +1,5 @@
 # Album Ranker
 
-<p align="center">
-  <img src="logo.png" alt="album-ranker" width="402" />
-</p>
-
 A single-file HTML/CSS/JavaScript web app for rating album tracks and exporting animated 60 fps ranking videos or high-resolution ranking photos directly in the browser.
 
 **Live site:** https://zacharyldawson.github.io/album-ranker/
