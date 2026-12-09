@@ -29,4 +29,4 @@ A single-file HTML/CSS/JavaScript web app for rating album tracks and exporting 
 4. Click **make ranking video** (`.mp4` / `.webm`) or **make ranking photo** (`.png`), then preview and download.
 
 ## Credits
-Built with assistance from Claude and Google Antigravity.
+Built with assistance from Google Antigravity.
