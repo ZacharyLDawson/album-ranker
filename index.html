@@ -837,7 +837,7 @@ let allResults=[], shownCount=0;
 const INIT_RESULTS=10, MORE_STEP=15;
 
 /* ---------- tonearm angles (deg) ---------- */
-const ARM_PARK=0, ARM_START=16, ARM_END=44, ARM_MAX=46;
+const ARM_PARK=0, ARM_START=16, ARM_REST=32, ARM_MAX=46;
 let armAngle=ARM_PARK, isDraggingArm=false;
 
 function status(t,err){const s=$('#status');s.textContent=t;s.className=err?'err':''}
@@ -847,7 +847,7 @@ function roundStep(v,step,max){return Number(clamp(Math.round(v/step)*step,0,max
 
 /* ---------- Preview Audio Engine ---------- */
 const previewCache=new Map();
-let fxCtx=null, previewToken=0, armRaf=null;
+let fxCtx=null, previewToken=0;
 
 function ensureFxAudio(){
   if(!fxCtx){
@@ -1018,20 +1018,6 @@ function onPreviewEnded(){
   if(!isDraggingArm)setArmAngle(ARM_PARK);
 }
 
-function tickArm(){
-  if(player.playing&&!isDraggingArm&&armAngle>=ARM_START-1){
-    const dur=player.duration||30;
-    const prog=clamp(player.getTime()/dur,0,1);
-    setArmAngle(ARM_START+prog*(ARM_END-ARM_START));
-  }
-  if(player.playing){
-    armRaf=requestAnimationFrame(tickArm);
-  }else{
-    armRaf=null;
-  }
-}
-function ensureTick(){if(!armRaf)armRaf=requestAnimationFrame(tickArm)}
-
 /* ---------- Draggable Needle (Tonearm) ---------- */
 (function initTonearmDrag(){
   const arm=$('#tonearm');
@@ -1070,7 +1056,6 @@ function ensureTick(){if(!armRaf)armRaf=requestAnimationFrame(tickArm)}
         player.start(targetIdx);
         updatePlayButtons();
         setVinylSpinning(true,tracks[targetIdx]?.name);
-        ensureTick();
       }
     }else if(player.playing){
       player.pause();
@@ -1085,7 +1070,7 @@ function ensureTick(){if(!armRaf)armRaf=requestAnimationFrame(tickArm)}
     arm.classList.remove('dragging');
     try{arm.releasePointerCapture(e.pointerId)}catch(_){}
     if(armAngle<ARM_START){
-      setArmAngle(ARM_PARK);
+      requestAnimationFrame(()=>setArmAngle(ARM_PARK));
       if(player.playing){
         player.pause();
         updatePlayButtons();
@@ -1098,7 +1083,7 @@ function ensureTick(){if(!armRaf)armRaf=requestAnimationFrame(tickArm)}
         updatePlayButtons();
         setVinylSpinning(true,tracks[targetIdx]?.name);
       }
-      if(player.playing)ensureTick();
+      requestAnimationFrame(()=>setArmAngle(ARM_REST));
     }
   }
   arm.addEventListener('pointerup',endDrag);
@@ -1496,17 +1481,14 @@ function playTrackPreview(idx){
     }
     player.resume();
     updatePlayButtons();
-    const prog=clamp(player.getTime()/(player.duration||30),0,1);
-    setArmAngle(ARM_START+prog*(ARM_END-ARM_START));
+    setArmAngle(ARM_REST);
     setVinylSpinning(true,t.name);
-    ensureTick();
     return;
   }
   player.start(idx);
   updatePlayButtons();
-  setArmAngle(ARM_START);
+  setArmAngle(ARM_REST);
   setVinylSpinning(true,t.name);
-  ensureTick();
 }
 
 $('#vinylBtn').addEventListener('click',()=>{
@@ -1920,7 +1902,7 @@ $('#goPhoto').onclick=async()=>{
     a.textContent='download .png';a.classList.remove('hide');
     $('#vs').textContent='photo ready.';
   }catch(err){
-    $('#vs').textContent='could not export photo ('+(err.message||'cover blocked by CORS; use replace cover')+'.).';
+    $('#vs').textContent='could not export photo ('+(err.message||'cover blocked by CORS; use replace cover')+').';
   }finally{
     setExportBusy(false);
   }
