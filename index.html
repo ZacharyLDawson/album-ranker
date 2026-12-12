@@ -564,15 +564,25 @@ input[type=range]::-moz-range-thumb{
 }
 .scrubber-box{
   margin-top:16px;padding-top:16px;border-top:1px solid var(--border);
-  display:grid;gap:8px;
+  display:grid;gap:10px;
 }
 .scrubber-head{
   display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;
 }
+.scrubber-bounds{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+}
+.scrubber-bounds label{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:12px;color:var(--text-muted);
+}
+.scrubber-bounds input[type=number]{
+  width:72px;padding:4px 8px;font-size:12px;
+}
 #audioWave{
-  width:100%;height:48px;display:block;margin:0;
+  width:100%;height:54px;display:block;margin:0;
   border:1px solid var(--border);background:var(--bg);
-  cursor:pointer;touch-action:none;
+  cursor:ew-resize;touch-action:none;
 }
 .fade-opts{
   margin-top:16px;padding-top:16px;border-top:1px solid var(--border);
@@ -790,10 +800,6 @@ video,canvas.out-cv,#photoPreview{
             <button type="button" class="btn-file sec hide" id="cfReset">use original</button>
             <span class="fs-12 dim file-name" id="cfName"></span>
           </div>
-          <div class="file-row">
-            <button type="button" class="btn-file sec" id="shareBtn">copy share link</button>
-            <span class="fs-12 dim" id="shareNote"></span>
-          </div>
           <div id="cn"></div>
         </div>
       </div>
@@ -840,18 +846,21 @@ video,canvas.out-cv,#photoPreview{
             <button type="button" class="btn-file" onclick="document.getElementById('afile').click()">choose file</button>
             <span class="fs-12 dim file-name" id="afileName"></span>
           </div>
-          <label id="astl" class="hide fs-12 muted row">start at <input type="number" id="astart" value="0" min="0" step="0.5" style="width:78px"> sec</label>
         </div>
 
         <div id="scrubberBox" class="scrubber-box hide">
           <div class="scrubber-head">
             <div class="row">
-              <button type="button" class="btn-file sec" id="auditionBtn">▶ audition</button>
-              <span class="fs-12 muted" id="auditionTime">0:00 / 0:00</span>
+              <button type="button" class="btn-file sec" id="auditionBtn">▶ play</button>
+              <span class="fs-12 muted" id="auditionTime">0:00 – 0:30 (30.0s)</span>
             </div>
-            <span class="fs-12 dim">click or drag waveform to set start</span>
+            <div class="scrubber-bounds">
+              <label>start <input type="number" id="astart" value="0" min="0" step="0.1">s</label>
+              <label>end <input type="number" id="aend" value="30" min="0" step="0.1">s</label>
+            </div>
           </div>
-          <canvas id="audioWave" width="700" height="48"></canvas>
+          <canvas id="audioWave" width="700" height="54"></canvas>
+          <span class="fs-12 dim">drag edges to set start &amp; end (syncs with video length) · drag middle to slide</span>
         </div>
 
         <div class="fade-opts" id="fadeOpts">
@@ -890,7 +899,7 @@ video,canvas.out-cv,#photoPreview{
           </div>
           <div class="field">
             <label for="duration">video (sec)</label>
-            <input type="number" id="duration" value="31" min="8" max="180" step="1" style="width:88px">
+            <input type="number" id="duration" value="31" min="8" max="180" step="0.1" style="width:88px">
           </div>
         </div>
         <label class="fade-opt"><input type="checkbox" id="vinylOpt" checked> include spinning vinyl</label>
@@ -933,17 +942,34 @@ function status(t,err){const s=$('#status');s.textContent=t;s.className=err?'err
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
 function roundStep(v,step,max){return Number(clamp(Math.round(v/step)*step,0,max).toFixed(1))}
-function fmtTime(sec){const s=Math.max(0,Math.floor(sec||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function fmtTime(sec){const s=Math.max(0,sec||0),m=Math.floor(s/60),r=Math.floor(s%60);return m+':'+String(r).padStart(2,'0')}
 
-/* ---------- Local Audio Scrubber State ---------- */
-let localAudioBuf=null, localAudioPeaks=null, auditionCtx=null, auditionSrc=null, auditionPlaying=false, auditionStartOff=0, auditionStartTime=0, auditionRaf=null;
+/* ---------- Unified Scrubber State (Local File & Track Preview) ---------- */
+let localAudioBuf=null, scrubberBuf=null, scrubberPeaks=null, scrubberKey='';
+let clipStart=0, clipEnd=30;
+let auditionCtx=null, auditionSrc=null, auditionGain=null, auditionPlaying=false, auditionStartOff=0, auditionStartTime=0, auditionPlayDur=0, auditionRaf=null;
+let scrubThrottleTimer=null, scrubLastPlayMs=0, scrubSettleTimer=null;
 
 function stopAudition(){
-  if(auditionSrc){try{auditionSrc.onended=null;auditionSrc.stop()}catch(e){}auditionSrc=null}
+  clearTimeout(scrubThrottleTimer);scrubThrottleTimer=null;
+  clearTimeout(scrubSettleTimer);scrubSettleTimer=null;
+  if(auditionSrc){
+    const s=auditionSrc, g=auditionGain;
+    auditionSrc=null;auditionGain=null;
+    try{
+      if(g&&auditionCtx){
+        const now=auditionCtx.currentTime;
+        g.gain.cancelScheduledValues(now);
+        g.gain.setValueAtTime(g.gain.value,now);
+        g.gain.linearRampToValueAtTime(0,now+0.015);
+        s.stop(now+0.018);
+      }else s.stop();
+    }catch(e){}
+  }
   if(auditionRaf){cancelAnimationFrame(auditionRaf);auditionRaf=null}
   auditionPlaying=false;
   const btn=$('#auditionBtn');
-  if(btn)btn.textContent='▶ audition';
+  if(btn)btn.textContent='▶ play';
   drawWaveform();
 }
 
@@ -1365,7 +1391,7 @@ async function loadCover(urls){
   return null;
 }
 
-/* ---------- Auto-save, History & Share Links ---------- */
+/* ---------- Auto-save & History (localStorage) ---------- */
 const STORAGE_CUR='albumRanker_v1_current';
 const STORAGE_HIST='albumRanker_v1_history';
 
@@ -1446,46 +1472,7 @@ $('#histList').addEventListener('click',async e=>{
   if(h)await loadFromSnapshot(h);
 });
 
-function b64UrlEnc(str){
-  const bytes=new TextEncoder().encode(str);
-  let bin='';
-  for(const b of bytes)bin+=String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-}
-function b64UrlDec(b64){
-  const pad=b64.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((b64.length+3)%4);
-  const bin=atob(pad);
-  const bytes=new Uint8Array(bin.length);
-  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
-  return new TextDecoder().decode(bytes);
-}
-function makeShareUrl(){
-  const payload={
-    t:album.title,
-    a:album.artist,
-    y:album.year||'',
-    u:(album.artUrls||[]).find(u=>u&&!u.startsWith('blob:'))||'',
-    s:scaleMax,
-    st:ratingStep,
-    tr:tracks.map(t=>t.preview?[t.name,t.rating,t.preview]:[t.name,t.rating])
-  };
-  const base=location.href.split('#')[0];
-  return base+'#r='+b64UrlEnc(JSON.stringify(payload));
-}
-$('#shareBtn').onclick=async()=>{
-  if(!tracks.length)return;
-  const url=makeShareUrl();
-  try{history.replaceState(null,'',url)}catch(e){}
-  try{
-    await navigator.clipboard.writeText(url);
-    $('#shareNote').textContent='copied link!';
-    setTimeout(()=>{if($('#shareNote').textContent==='copied link!')$('#shareNote').textContent=''},2500);
-  }catch(e){
-    prompt('Copy your shareable ranking link:',url);
-  }
-};
-
-async function loadFromSnapshot(snap,fromShare=false){
+async function loadFromSnapshot(snap){
   if(!snap||!Array.isArray(snap.tracks)||!snap.tracks.length)return;
   const my=++loadId;
   scaleMax=snap.scaleMax===5?5:10;
@@ -1510,7 +1497,6 @@ async function loadFromSnapshot(snap,fromShare=false){
     my,
     {skipScroll:true,preserveRatings:true,selectedIdx:typeof snap.selected==='number'?snap.selected:null}
   );
-  if(fromShare)status('loaded shared ranking.');
 }
 
 /* ---------- search UI ---------- */
@@ -1614,7 +1600,7 @@ $('#cfReset').onclick=()=>{
   applyCoverState(origCover);
 };
 
-/* ---------- Local Audio Upload & Visual Scrubber ---------- */
+/* ---------- Unified Scrubber (Local Audio + Apple/Deezer Previews) ---------- */
 function computePeaks(buf,bars=100){
   const ch=buf.getChannelData(0), step=Math.max(1,Math.floor(ch.length/bars)), peaks=[];
   for(let i=0;i<bars;i++){
@@ -1628,64 +1614,172 @@ function computePeaks(buf,bars=100){
   const top=Math.max(0.01,...peaks);
   return peaks.map(p=>p/top);
 }
+
+function getClipMinSpan(dur){return Math.min(dur,8)}
+function getClipMaxSpan(dur){return Math.min(dur,180)}
+
+function syncClipInputsAndDuration(fromUserDuration=false){
+  if(!scrubberBuf)return;
+  const dur=scrubberBuf.duration||1;
+  const minSpan=getClipMinSpan(dur), maxSpan=getClipMaxSpan(dur);
+  if(fromUserDuration){
+    let req=clamp(+$('#duration').value||31,8,180);
+    const span=clamp(req,minSpan,maxSpan);
+    if(clipStart+span>dur)clipStart=Math.max(0,dur-span);
+    clipEnd=clamp(clipStart+span,clipStart+minSpan,dur);
+  }else{
+    clipStart=clamp(clipStart,0,Math.max(0,dur-minSpan));
+    clipEnd=clamp(clipEnd,clipStart+minSpan,dur);
+    if(clipEnd-clipStart>maxSpan)clipEnd=clipStart+maxSpan;
+    const span=Number((clipEnd-clipStart).toFixed(1));
+    $('#duration').value=Math.max(8,Math.min(180,span));
+  }
+  $('#astart').value=Number(clipStart.toFixed(1));
+  $('#aend').value=Number(clipEnd.toFixed(1));
+  $('#astart').max=Number(Math.max(0,dur-minSpan).toFixed(1));
+  $('#aend').max=Number(dur.toFixed(1));
+  drawWaveform();
+}
+
 function drawWaveform(){
   const cv=$('#audioWave');
-  if(!cv||!localAudioBuf||!localAudioPeaks)return;
+  if(!cv||!scrubberBuf||!scrubberPeaks)return;
   const ctx=cv.getContext('2d'), W=cv.width, H=cv.height;
   ctx.fillStyle='#000000';ctx.fillRect(0,0,W,H);
-  const dur=localAudioBuf.duration||1;
-  const startOff=clamp(+$('#astart').value||0,0,Math.max(0,dur-0.1));
-  const startFrac=startOff/dur;
-  const n=localAudioPeaks.length, bw=W/n;
+  const dur=scrubberBuf.duration||1;
+  const sFrac=clamp(clipStart/dur,0,1), eFrac=clamp(clipEnd/dur,0,1);
+  const span=Math.max(0.1,clipEnd-clipStart);
+  const fi=$('#fadeInOn').checked?Math.min(span*0.5,Math.max(0,+$('#fadeIn').value||0)):0;
+  const fo=$('#fadeOutOn').checked?Math.min(span*0.5,Math.max(0,+$('#fadeOut').value||0)):0;
+
+  const sx=Math.round(sFrac*W), ex=Math.round(eFrac*W);
+  ctx.fillStyle='#0d0d0d';
+  ctx.fillRect(sx,0,Math.max(1,ex-sx),H);
+
+  const n=scrubberPeaks.length, bw=W/n;
   for(let i=0;i<n;i++){
-    const frac=(i+0.5)/n;
-    const h=Math.max(3,Math.round(localAudioPeaks[i]*(H-10)));
-    ctx.fillStyle=frac>=startFrac?'#ffffff':'#333333';
+    const tPos=((i+0.5)/n)*dur;
+    const inside=tPos>=clipStart&&tPos<=clipEnd;
+    let env=1;
+    if(inside){
+      if(fi>0&&tPos-clipStart<fi)env=Math.max(0.18,(tPos-clipStart)/fi);
+      if(fo>0&&clipEnd-tPos<fo)env=Math.min(env,Math.max(0.18,(clipEnd-tPos)/fo));
+    }
+    const h=Math.max(3,Math.round(scrubberPeaks[i]*(H-10)*(inside?env:1)));
+    ctx.fillStyle=inside?'#ffffff':'#2e2e2e';
     ctx.fillRect(Math.floor(i*bw)+1,Math.round((H-h)/2),Math.max(2,Math.floor(bw)-2),h);
   }
-  const sx=Math.round(startFrac*W);
-  ctx.fillStyle='#ffffff';
-  ctx.fillRect(Math.max(0,sx-1),0,2,H);
 
-  let readout=`${fmtTime(startOff)} / ${fmtTime(dur)}`;
+  if(fi>0){
+    const fx=Math.round(clamp((clipStart+fi)/dur,0,1)*W);
+    ctx.strokeStyle='#8a8a8a';ctx.lineWidth=1.5;ctx.beginPath();
+    ctx.moveTo(sx,H-2);ctx.lineTo(fx,2);ctx.stroke();
+  }
+  if(fo>0){
+    const fx=Math.round(clamp((clipEnd-fo)/dur,0,1)*W);
+    ctx.strokeStyle='#8a8a8a';ctx.lineWidth=1.5;ctx.beginPath();
+    ctx.moveTo(fx,2);ctx.lineTo(ex,H-2);ctx.stroke();
+  }
+
+  ctx.fillStyle='#ffffff';
+  ctx.fillRect(Math.max(0,sx-1),0,3,H);
+  ctx.fillRect(Math.min(W-3,ex-1),0,3,H);
+
+  let readout=`${fmtTime(clipStart)} – ${fmtTime(clipEnd)} (${(clipEnd-clipStart).toFixed(1)}s)`;
   if(auditionPlaying&&auditionCtx){
-    const cur=Math.min(dur,auditionStartOff+(auditionCtx.currentTime-auditionStartTime));
+    const cur=Math.min(clipEnd,auditionStartOff+(auditionCtx.currentTime-auditionStartTime));
     const cx=Math.round((cur/dur)*W);
-    ctx.fillStyle='#8a8a8a';
-    ctx.fillRect(cx,0,2,H);
-    readout=`${fmtTime(cur)} / ${fmtTime(dur)}`;
+    ctx.fillStyle='#ffffff';
+    ctx.fillRect(cx,0,1.5,H);
+    readout=`${fmtTime(cur)} / ${fmtTime(clipEnd)} (${(clipEnd-clipStart).toFixed(1)}s)`;
   }
   $('#auditionTime').textContent=readout;
 }
-function startAudition(fromSec){
-  if(!localAudioBuf)return;
+
+function startAudition(fromSec,forScrub=false){
+  if(!scrubberBuf)return;
   if(player.playing){
     player.pause();
     updatePlayButtons();
     setArmAngle(ARM_PARK);
     setVinylSpinning(false,tracks[lastPreviewIdx]?.name,true);
   }
-  if(auditionSrc){try{auditionSrc.onended=null;auditionSrc.stop()}catch(e){}auditionSrc=null}
   if(!auditionCtx){
     const AC=window.AudioContext||window.webkitAudioContext;
     if(!AC)return;
     auditionCtx=new AC();
   }
   if(auditionCtx.state==='suspended')auditionCtx.resume().catch(()=>{});
-  const dur=localAudioBuf.duration||1;
-  const off=clamp(fromSec,0,Math.max(0,dur-0.1));
+
+  const now=auditionCtx.currentTime;
+  if(auditionSrc){
+    const oldSrc=auditionSrc, oldGain=auditionGain;
+    auditionSrc=null;auditionGain=null;
+    try{
+      if(oldGain){
+        oldGain.gain.cancelScheduledValues(now);
+        oldGain.gain.setValueAtTime(oldGain.gain.value,now);
+        oldGain.gain.linearRampToValueAtTime(0,now+0.014);
+        oldSrc.stop(now+0.016);
+      }else oldSrc.stop();
+    }catch(e){}
+  }
+
+  const dur=scrubberBuf.duration||1;
+  const off=clamp(fromSec,0,Math.max(0,dur-0.05));
+  const playLen=forScrub?Math.min(2.5,Math.max(0.2,dur-off)):Math.max(0.1,clipEnd-off);
+
   const src=auditionCtx.createBufferSource();
-  src.buffer=localAudioBuf;
-  src.connect(auditionCtx.destination);
+  src.buffer=scrubberBuf;
+  const g=auditionCtx.createGain();
+
+  if(forScrub){
+    g.gain.setValueAtTime(0,now);
+    g.gain.linearRampToValueAtTime(1,now+0.014);
+  }else{
+    const totalSpan=Math.max(0.1,clipEnd-clipStart);
+    let fi=$('#fadeInOn').checked?Math.max(0,+$('#fadeIn').value||0):0;
+    let fo=$('#fadeOutOn').checked?Math.max(0,+$('#fadeOut').value||0):0;
+    if(fi+fo>totalSpan&&fi+fo>0){const s=totalSpan/(fi+fo);fi*=s;fo*=s}
+    const elapsedInClip=Math.max(0,off-clipStart);
+    const fadeInEndAt=clipStart+fi;
+    const fadeOutStartAt=clipEnd-fo;
+
+    if(off<fadeInEndAt&&fi>0){
+      const startGain=clamp(elapsedInClip/fi,0.01,1);
+      g.gain.setValueAtTime(startGain,now);
+      g.gain.linearRampToValueAtTime(1,now+(fadeInEndAt-off));
+    }else{
+      g.gain.setValueAtTime(0,now);
+      g.gain.linearRampToValueAtTime(1,now+0.014);
+    }
+    if(fo>0){
+      const timeToFadeOut=fadeOutStartAt-off;
+      if(timeToFadeOut>0.014){
+        g.gain.setValueAtTime(1,now+timeToFadeOut);
+        g.gain.linearRampToValueAtTime(0,now+playLen);
+      }else{
+        const curG=clamp((clipEnd-off)/fo,0,1);
+        g.gain.setValueAtTime(curG,now);
+        g.gain.linearRampToValueAtTime(0,now+playLen);
+      }
+    }
+  }
+
+  src.connect(g);
+  g.connect(auditionCtx.destination);
   src.onended=()=>{
     if(auditionSrc===src)stopAudition();
   };
   auditionSrc=src;
+  auditionGain=g;
   auditionStartOff=off;
-  auditionStartTime=auditionCtx.currentTime;
+  auditionStartTime=now;
+  auditionPlayDur=playLen;
   auditionPlaying=true;
   $('#auditionBtn').textContent='❚❚ stop';
-  src.start(0,off);
+  src.start(now,off,playLen);
+
   const tick=()=>{
     if(!auditionPlaying)return;
     drawWaveform();
@@ -1694,42 +1788,171 @@ function startAudition(fromSec){
   if(auditionRaf)cancelAnimationFrame(auditionRaf);
   auditionRaf=requestAnimationFrame(tick);
 }
+
+function triggerScrubAudio(atSec){
+  if(!auditionPlaying)return;
+  const nowMs=performance.now();
+  clearTimeout(scrubSettleTimer);
+  const run=()=>{
+    scrubLastPlayMs=performance.now();
+    startAudition(atSec,true);
+  };
+  if(nowMs-scrubLastPlayMs>=110){
+    clearTimeout(scrubThrottleTimer);
+    scrubThrottleTimer=null;
+    run();
+  }else if(!scrubThrottleTimer){
+    scrubThrottleTimer=setTimeout(()=>{
+      scrubThrottleTimer=null;
+      run();
+    },110-(nowMs-scrubLastPlayMs));
+  }
+  scrubSettleTimer=setTimeout(()=>{
+    if(auditionPlaying)startAudition(clipStart,false);
+  },160);
+}
+
 $('#auditionBtn').onclick=()=>{
   if(auditionPlaying){stopAudition();return}
-  startAudition(+$('#astart').value||0);
+  startAudition(clipStart,false);
 };
 $('#astart').oninput=()=>{
-  if(!localAudioBuf)return;
-  const v=clamp(+$('#astart').value||0,0,Math.max(0,(localAudioBuf.duration||1)-0.5));
-  drawWaveform();
-  if(auditionPlaying)startAudition(v);
+  if(!scrubberBuf)return;
+  const dur=scrubberBuf.duration||1, minSpan=getClipMinSpan(dur);
+  clipStart=clamp(+$('#astart').value||0,0,Math.max(0,clipEnd-minSpan));
+  syncClipInputsAndDuration(false);
+  scheduleSave();
+};
+$('#aend').oninput=()=>{
+  if(!scrubberBuf)return;
+  const dur=scrubberBuf.duration||1, minSpan=getClipMinSpan(dur);
+  clipEnd=clamp(+$('#aend').value||dur,clipStart+minSpan,dur);
+  syncClipInputsAndDuration(false);
+  scheduleSave();
 };
 (function initScrubberDrag(){
   const cv=$('#audioWave');
-  let scrubbing=false;
-  function seek(clientX){
-    if(!localAudioBuf)return;
+  let mode=null, initX=0, initStart=0, initEnd=0;
+  function xToSec(clientX){
     const r=cv.getBoundingClientRect();
     const frac=clamp((clientX-r.left)/Math.max(1,r.width),0,1);
-    const sec=Number((frac*Math.max(0,(localAudioBuf.duration||1)-0.5)).toFixed(1));
-    $('#astart').value=sec;
-    drawWaveform();
-    if(auditionPlaying)startAudition(sec);
+    return frac*(scrubberBuf?.duration||1);
   }
   cv.addEventListener('pointerdown',e=>{
-    if(!localAudioBuf)return;
-    scrubbing=true;cv.setPointerCapture(e.pointerId);seek(e.clientX);
+    if(!scrubberBuf)return;
+    const r=cv.getBoundingClientRect();
+    const dur=scrubberBuf.duration||1;
+    const sx=r.left+(clipStart/dur)*r.width;
+    const ex=r.left+(clipEnd/dur)*r.width;
+    const px=e.clientX;
+    initX=px;initStart=clipStart;initEnd=clipEnd;
+    if(Math.abs(px-sx)<=14)mode='start';
+    else if(Math.abs(px-ex)<=14)mode='end';
+    else if(px>sx&&px<ex)mode='move';
+    else{
+      mode=(Math.abs(px-sx)<=Math.abs(px-ex))?'start':'end';
+    }
+    cv.setPointerCapture(e.pointerId);
+    handleMove(px);
   });
-  cv.addEventListener('pointermove',e=>{if(scrubbing)seek(e.clientX)});
-  const end=e=>{if(!scrubbing)return;scrubbing=false;try{cv.releasePointerCapture(e.pointerId)}catch(_){}};
+  function handleMove(px){
+    if(!mode||!scrubberBuf)return;
+    const dur=scrubberBuf.duration||1;
+    const minSpan=getClipMinSpan(dur), maxSpan=getClipMaxSpan(dur);
+    const t=xToSec(px);
+    if(mode==='start'){
+      clipStart=clamp(t,0,clipEnd-minSpan);
+      if(clipEnd-clipStart>maxSpan)clipEnd=clipStart+maxSpan;
+      syncClipInputsAndDuration(false);
+      triggerScrubAudio(clipStart);
+    }else if(mode==='end'){
+      clipEnd=clamp(t,clipStart+minSpan,dur);
+      if(clipEnd-clipStart>maxSpan)clipStart=clipEnd-maxSpan;
+      syncClipInputsAndDuration(false);
+      triggerScrubAudio(Math.max(clipStart,clipEnd-1.8));
+    }else if(mode==='move'){
+      const r=cv.getBoundingClientRect();
+      const dt=((px-initX)/Math.max(1,r.width))*dur;
+      const span=initEnd-initStart;
+      clipStart=clamp(initStart+dt,0,Math.max(0,dur-span));
+      clipEnd=clipStart+span;
+      syncClipInputsAndDuration(false);
+      triggerScrubAudio(clipStart);
+    }
+  }
+  cv.addEventListener('pointermove',e=>{if(mode)handleMove(e.clientX)});
+  const end=e=>{
+    if(!mode)return;
+    mode=null;
+    try{cv.releasePointerCapture(e.pointerId)}catch(_){}
+    if(auditionPlaying){
+      clearTimeout(scrubThrottleTimer);scrubThrottleTimer=null;
+      clearTimeout(scrubSettleTimer);scrubSettleTimer=null;
+      startAudition(clipStart,false);
+    }
+    scheduleSave();
+  };
   cv.addEventListener('pointerup',end);
   cv.addEventListener('pointercancel',end);
 })();
 
+function activateScrubber(buf,key,resetWindow){
+  stopAudition();
+  scrubberBuf=buf;
+  scrubberKey=key;
+  scrubberPeaks=computePeaks(buf,100);
+  const dur=buf.duration||30;
+  if(resetWindow){
+    clipStart=0;
+    clipEnd=Number(Math.min(dur,key.startsWith('preview:')?dur:31).toFixed(1));
+  }else{
+    clipStart=clamp(clipStart,0,Math.max(0,dur-getClipMinSpan(dur)));
+    clipEnd=clamp(clipEnd,clipStart+getClipMinSpan(dur),dur);
+  }
+  $('#scrubberBox').classList.remove('hide');
+  syncClipInputsAndDuration(false);
+}
+
+let previewLoadToken=0;
+async function ensurePreviewScrubber(){
+  if($('#asrc').value!=='preview'||selected===null||!tracks[selected]?.preview){
+    if($('#asrc').value==='preview')$('#scrubberBox').classList.add('hide');
+    return;
+  }
+  const url=tracks[selected].preview;
+  const key='preview:'+url;
+  if(scrubberKey===key&&scrubberBuf){
+    $('#scrubberBox').classList.remove('hide');
+    drawWaveform();
+    return;
+  }
+  const tok=++previewLoadToken;
+  try{
+    let buf=previewCache.get(url);
+    if(!buf){
+      const r=await fetch(url);
+      if(!r.ok)throw 0;
+      const ab=await r.arrayBuffer();
+      const ctx=ensureFxAudio();
+      if(!ctx)throw 0;
+      buf=await ctx.decodeAudioData(ab);
+      previewCache.set(url,buf);
+    }
+    if(tok!==previewLoadToken||$('#asrc').value!=='preview'||tracks[selected]?.preview!==url)return;
+    activateScrubber(buf,key,true);
+  }catch(e){
+    if(tok===previewLoadToken&&$('#asrc').value==='preview'){
+      scrubberBuf=null;scrubberKey='';
+      $('#scrubberBox').classList.add('hide');
+      $('#ainfo').textContent=`looping preview of "${tracks[selected].name}" (waveform unavailable for this host).`;
+    }
+  }
+}
+
 $('#afile').onchange=async e=>{
   stopAudition();
-  localAudioBuf=null;localAudioPeaks=null;
-  $('#scrubberBox').classList.add('hide');
+  localAudioBuf=null;
+  if($('#asrc').value==='file'){scrubberBuf=null;scrubberKey='';$('#scrubberBox').classList.add('hide')}
   const f=e.target.files[0];
   $('#afileName').textContent=f?f.name:'';
   scheduleLivePreview();
@@ -1742,11 +1965,7 @@ $('#afile').onchange=async e=>{
     const buf=await tmpCtx.decodeAudioData(await f.arrayBuffer());
     if($('#afile').files[0]!==f)return;
     localAudioBuf=buf;
-    localAudioPeaks=computePeaks(buf,100);
-    $('#astart').max=Math.max(0,Math.floor(buf.duration-1));
-    $('#astart').value=Math.min(+$('#astart').value||0,Math.max(0,Math.floor(buf.duration-1)));
-    $('#scrubberBox').classList.remove('hide');
-    drawWaveform();
+    if($('#asrc').value==='file')activateScrubber(buf,'file:'+f.name+':'+f.size,true);
   }catch(err){}
 };
 
@@ -1764,7 +1983,7 @@ async function setAlbum(title,artist,year,arts,list,my,opts={}){
   setArmAngle(ARM_PARK);
   setVinylSpinning(false);
   $('#at').textContent=title;$('#aa').textContent=[artist,year].filter(Boolean).join(' · ');
-  $('#cf').value='';$('#cfName').textContent='';$('#cfReset').classList.add('hide');$('#shareNote').textContent='';
+  $('#cf').value='';$('#cfName').textContent='';$('#cfReset').classList.add('hide');
   applyCoverState(null);
   $('#album').classList.remove('hide');
   ['#vid','#photoPreview','#dl','#cv'].forEach(s=>$(s).classList.add('hide'));
@@ -1990,17 +2209,30 @@ $('#tracks').addEventListener('click',e=>{
 
 function syncAudioUI(){
   const v=$('#asrc').value;
-  $('#afileWrap').classList.toggle('hide',v!=='file');$('#astl').classList.toggle('hide',v!=='file');
-  $('#scrubberBox').classList.toggle('hide',v!=='file'||!localAudioBuf);
-  if(v!=='file')stopAudition();
+  $('#afileWrap').classList.toggle('hide',v!=='file');
   $('#fadeIn').disabled=!$('#fadeInOn').checked;$('#fadeOut').disabled=!$('#fadeOutOn').checked;
   const fadeNote=($('#fadeInOn').checked||$('#fadeOutOn').checked)?'with audio fades':'without fades';
-  $('#ainfo').textContent=v==='preview'?(selected===null?'select a ♫ track above first.':`looping 30s preview of "${tracks[selected].name}" ${fadeNote}.`):
-    v==='file'?`select audio file and start offset; loops ${fadeNote}.`:'silent output.';
+  if(v==='none'){
+    stopAudition();
+    scrubberBuf=null;scrubberKey='';
+    $('#scrubberBox').classList.add('hide');
+    $('#ainfo').textContent='silent output.';
+  }else if(v==='preview'){
+    $('#ainfo').textContent=selected===null?'select a ♫ track above first.':`looping preview of "${tracks[selected].name}" ${fadeNote}.`;
+    if(selected!==null&&tracks[selected]?.preview)ensurePreviewScrubber();
+    else{stopAudition();scrubberBuf=null;scrubberKey='';$('#scrubberBox').classList.add('hide')}
+  }else if(v==='file'){
+    $('#ainfo').textContent=`select audio file; scrub start & end ${fadeNote}.`;
+    const f=$('#afile').files[0];
+    if(localAudioBuf&&f)activateScrubber(localAudioBuf,'file:'+f.name+':'+f.size,false);
+    else{stopAudition();scrubberBuf=null;scrubberKey='';$('#scrubberBox').classList.add('hide')}
+  }
 }
 $('#asrc').onchange=()=>{syncAudioUI();scheduleLivePreview()};
-$('#fadeInOn').onchange=syncAudioUI;
-$('#fadeOutOn').onchange=syncAudioUI;
+$('#fadeInOn').onchange=()=>{syncAudioUI();drawWaveform()};
+$('#fadeOutOn').onchange=()=>{syncAudioUI();drawWaveform()};
+$('#fadeIn').oninput=drawWaveform;
+$('#fadeOut').oninput=drawWaveform;
 
 /* ---------- Export Themes, Vinyl, Blur Backdrop & Live Preview ---------- */
 const INTRO=0.15,OUTRO=4.5;
@@ -2396,22 +2628,31 @@ $('#aspect').onchange=()=>{syncExportUI();scheduleSave();scheduleLivePreview()};
 $('#bgStyle').onchange=()=>{syncExportUI();scheduleSave();scheduleLivePreview()};
 $('#bgCustom').oninput=()=>{scheduleSave();scheduleLivePreview()};
 $('#vinylOpt').onchange=()=>{scheduleSave();scheduleLivePreview()};
-$('#duration').onchange=scheduleSave;
+$('#duration').onchange=()=>{
+  if(scrubberBuf)syncClipInputsAndDuration(true);
+  scheduleSave();
+};
 
 /* ---------- Audio Buffer & Fades ---------- */
 async function getAudioBuffer(actx){
   const src=$('#asrc').value;if(src==='none')return null;
   if(src==='preview'){
     if(selected===null||!tracks[selected]||!tracks[selected].preview)throw new Error('select a track with a preview using ♫ first.');
-    let r;try{r=await fetch(tracks[selected].preview);if(!r.ok)throw 0}catch(e){throw new Error('browser blocked preview download; choose a local audio file instead.')}
-    return{buf:await actx.decodeAudioData(await r.arrayBuffer()),off:0};
+    let buf=previewCache.get(tracks[selected].preview);
+    if(!buf){
+      let r;try{r=await fetch(tracks[selected].preview);if(!r.ok)throw 0}catch(e){throw new Error('browser blocked preview download; choose a local audio file instead.')}
+      buf=await actx.decodeAudioData(await r.arrayBuffer());
+      previewCache.set(tracks[selected].preview,buf);
+    }
+    const useClip=scrubberBuf===buf;
+    return{buf,off:useClip?clipStart:0,end:useClip?clipEnd:buf.duration};
   }
   if(localAudioBuf){
-    return{buf:localAudioBuf,off:Math.min(Math.max(0,+$('#astart').value||0),Math.max(0,localAudioBuf.duration-1))};
+    return{buf:localAudioBuf,off:clamp(clipStart,0,Math.max(0,localAudioBuf.duration-0.5)),end:clamp(clipEnd,0.5,localAudioBuf.duration)};
   }
   const f=$('#afile').files[0];if(!f)throw new Error('select an audio file first.');
   const buf=await actx.decodeAudioData(await f.arrayBuffer());
-  return{buf,off:Math.min(Math.max(0,+$('#astart').value||0),Math.max(0,buf.duration-1))};
+  return{buf,off:0,end:buf.duration};
 }
 
 function scheduleAudioFades(gainParam,now,total,fadeIn,fadeOut){
@@ -2487,7 +2728,7 @@ async function encodeFastMp4(ranked,o,per,intro,total,A,fadeIn,fadeOut){
     const octx=new OfflineAudioContext(2,totalSamples,48000);
     const srcNode=octx.createBufferSource();
     srcNode.buffer=A.buf;
-    srcNode.loop=true;srcNode.loopStart=A.off;srcNode.loopEnd=A.buf.duration;
+    srcNode.loop=true;srcNode.loopStart=A.off;srcNode.loopEnd=A.end||A.buf.duration;
     const g=octx.createGain();
     scheduleAudioFades(g.gain,0,total,fadeIn,fadeOut);
     srcNode.connect(g);g.connect(octx.destination);
@@ -2669,7 +2910,6 @@ $('#go').onclick=async()=>{
   ['#vid','#photoPreview','#dl','#cv'].forEach(s=>$(s).classList.add('hide'));
   $('#pg').value=0;$('#pg').classList.remove('hide');
 
-  // 1) Try fast background-safe WebCodecs MP4 render first
   try{
     $('#vs').textContent='rendering video (background-safe)...';
     const mp4Blob=await encodeFastMp4(ranked,cfg.o,per,intro,total,A,fadeIn,fadeOut);
@@ -2686,7 +2926,6 @@ $('#go').onclick=async()=>{
     }
   }catch(err){}
 
-  // 2) Fallback: Worker-timed MediaRecorder (also keeps ticking in background tabs)
   if(!window.MediaRecorder){
     if(actx)try{actx.close()}catch(e){}
     $('#vs').textContent='video export unsupported in this browser.';$('#pg').classList.add('hide');setExportBusy(false);return;
@@ -2711,7 +2950,7 @@ $('#go').onclick=async()=>{
   let dest=null,node=null;
   if(A){
     dest=actx.createMediaStreamDestination();node=actx.createBufferSource();node.buffer=A.buf;
-    node.loop=true;node.loopStart=A.off;node.loopEnd=A.buf.duration;
+    node.loop=true;node.loopStart=A.off;node.loopEnd=A.end||A.buf.duration;
     const g=actx.createGain();
     node._gain=g.gain;node._fadeIn=fadeIn;node._fadeOut=fadeOut;
     node.connect(g);g.connect(dest);
@@ -2820,35 +3059,14 @@ $('#go').onclick=async()=>{
   }
 };
 
-/* ---------- Startup: Share Hash -> Auto-save -> New Releases ---------- */
+/* ---------- Startup: Auto-save -> New Releases ---------- */
 syncAudioUI();
 syncExportUI();
 renderHistory();
 (async()=>{
-  let loadedInitial=false;
-  if(location.hash.startsWith('#r=')){
-    try{
-      const raw=b64UrlDec(location.hash.slice(3));
-      const d=JSON.parse(raw);
-      if(d&&Array.isArray(d.tr)&&d.tr.length){
-        await loadFromSnapshot({
-          title:d.t,
-          artist:d.a,
-          year:d.y||'',
-          artUrls:d.u?[d.u]:[],
-          scaleMax:d.s,
-          ratingStep:d.st,
-          tracks:d.tr.map(x=>({name:x[0],rating:x[1],preview:x[2]||''}))
-        },true);
-        loadedInitial=true;
-      }
-    }catch(e){}
-  }
-  if(!loadedInitial){
-    const cur=readStorage(STORAGE_CUR,null);
-    if(cur&&Array.isArray(cur.tracks)&&cur.tracks.length){
-      await loadFromSnapshot(cur,false);
-    }
+  const cur=readStorage(STORAGE_CUR,null);
+  if(cur&&Array.isArray(cur.tracks)&&cur.tracks.length){
+    await loadFromSnapshot(cur);
   }
   try{
     const l=await deezerNew();
@@ -2861,4 +3079,3 @@ renderHistory();
 </script>
 </body>
 </html>
-```
