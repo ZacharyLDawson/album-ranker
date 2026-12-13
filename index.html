@@ -736,6 +736,7 @@ video,canvas.out-cv,#photoPreview{
 }
 .saved-track-row:last-child{border-bottom:0}
 
+#shareRow.hide{display:none!important}
 .hide{display:none!important}
 @media(max-width:560px){
   h1{font-size:28px}.track-head{display:none}
@@ -987,8 +988,8 @@ video,canvas.out-cv,#photoPreview{
               <label for="bgStyle">background</label>
               <div class="row" style="gap:8px;flex-wrap:nowrap">
                 <select id="bgStyle" aria-label="Background style" style="flex:1;min-width:0">
+                  <option value="blur" selected>blurred album cover</option>
                   <option value="black">pure black</option>
-                  <option value="blur">blurred album cover</option>
                   <option value="light">light</option>
                   <option value="paper">paper</option>
                   <option value="custom">custom color</option>
@@ -1022,6 +1023,10 @@ video,canvas.out-cv,#photoPreview{
         <img id="photoPreview" class="hide" alt="Ranking photo preview">
         <video id="vid" controls class="hide"></video>
         <div><a id="dl" class="hide">download</a></div>
+        <div id="shareRow" class="hide" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px">
+          <button id="shareBtn" type="button" class="sec">copy share link</button>
+          <span id="shareMsg" role="status" style="font-size:12px;color:var(--text-dim);word-break:break-all"></span>
+        </div>
 
         <div id="savePromptBanner" class="save-prompt hide" role="region" aria-label="Save your rankings">
           <div class="save-prompt-txt"><b>save your rankings</b> — create a free account to keep all your album scores and sync them across devices.</div>
@@ -1129,9 +1134,12 @@ video,canvas.out-cv,#photoPreview{
 
 <script>
 const DEFAULT_SUPABASE_URL='', DEFAULT_SUPABASE_KEY='';
+/* Share links: paste the URL of your deployed share worker here (see SHARE_SETUP.md), e.g. 'https://album-ranker-share.yourname.workers.dev'.
+   SHARE_TOKEN is only needed if you set UPLOAD_TOKEN on the worker. */
+const SHARE_ENDPOINT='https://album-ranker-share.matte96.workers.dev', SHARE_TOKEN='';
 const $=s=>document.querySelector(s);
 let album={title:'',artist:'',year:'',artUrls:[],img:null}, tracks=[], selected=null, lastPreviewIdx=null, loadId=0, searchId=0, manualUrl='', coverObjUrl='', origCover=null, lastVidUrl='', lastPhotoUrl='', scaleMax=10, ratingStep=0.1, trackSortMode='tracklist';
-let allResults=[], shownCount=0, hasExported=false, savePromptDismissed=false;
+let allResults=[], shownCount=0, hasExported=false, ratingsDirty=false, savePromptDismissed=false;
 const INIT_RESULTS=10, MORE_STEP=15;
 const isMobile=/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&window.innerWidth<1024);
 
@@ -1239,6 +1247,14 @@ document.querySelectorAll('.navlinks a[data-nav]').forEach(link=>{
       }
     }
   });
+});
+
+/* Clicking the logo resets everything to the start screen (as if the page was just opened) */
+document.querySelector('.cli-logo').addEventListener('click',e=>{
+  e.preventDefault();
+  if(tracks.length&&ratingsDirty&&!hasExported&&!confirm('Go back to the start? Ratings you haven\'t exported yet will be lost.'))return;
+  safeSetHash('');
+  location.reload();
 });
 
 $('#backToRankerBtn').addEventListener('click',()=>{
@@ -1710,21 +1726,35 @@ let triggerSleeveGlint=null, resetSleeveFace=null;
   requestAnimationFrame(step);
 })();
 
+let backCoverList=[];
 function renderBackCover(title,artist,year,list){
   $('#sbTitle').textContent=title||'Untitled album';
   $('#sbYear').textContent=year||'';
   $('#sbArtist').textContent=artist||'';
   $('#sbCat').textContent=`${list.length} ${list.length===1?'track':'tracks'}`;
-
-  const box=$('#sbTracks');
-  const total=list.length;
-  box.className='sb-tracks'+(total>24?' cols-3':total>8?' cols-2':'');
-  const maxShow=total>24?30:total>16?22:total>8?16:8;
-  const slice=list.slice(0,maxShow);
-  let html=slice.map((t,i)=>`<div class="sb-tr"><span>${String(i+1).padStart(2,'0')}</span><span>${esc(t.name)}</span></div>`).join('');
-  if(total>maxShow)html+=`<div class="sb-more">+${total-maxShow} more</div>`;
+  backCoverList=list;fitBackCover();
+}
+/* Measures how many rows really fit on the sleeve back (1 column, else 2) and shows that many tracks.
+   If the list is longer, the last row becomes "+N more tracks" so nothing is ever clipped. */
+function fitBackCover(){
+  const box=$('#sbTracks');if(!box)return;
+  const list=backCoverList,total=list.length;
+  const row=(t,i)=>`<div class="sb-tr"><span>${String(i+1).padStart(2,'0')}</span><span>${esc(t.name)}</span></div>`;
+  const rowsFor=cols=>{
+    box.className='sb-tracks'+(cols===2?' cols-2':'');
+    box.innerHTML=row({name:'Ag'},0);                                  // probe row
+    const h=box.clientHeight,rh=box.firstElementChild.getBoundingClientRect().height,gap=parseFloat(getComputedStyle(box).rowGap)||0;
+    return h>0&&rh>0?Math.max(1,Math.floor((h+gap)/(rh+gap))):(cols===1?8:9);   // sensible fallback while the sleeve is hidden
+  };
+  let cols=1,rows=rowsFor(1);
+  if(total>rows){cols=2;rows=rowsFor(2)}
+  box.className='sb-tracks'+(cols===2?' cols-2':'');
+  const show=total>rows*cols?Math.max(cols,(rows-1)*cols):total;
+  let html=list.slice(0,show).map(row).join('');
+  if(total>show){const n=total-show;html+=`<div class="sb-more">+${n} more ${n===1?'track':'tracks'}</div>`}
   box.innerHTML=html;
 }
+if('ResizeObserver' in window){let lastH=0;new ResizeObserver(()=>{const h=$('#sbTracks').clientHeight;if(h&&h!==lastH){lastH=h;fitBackCover()}}).observe($('#sbTracks'))}
 
 /* ---------- Network & Music Providers ---------- */
 function jsonp(url,timeout=9000){return new Promise((res,rej)=>{
@@ -2241,7 +2271,7 @@ let prevAvgStr='', displayedAvgVal=null, avgCountRaf=null;
 async function setAlbum(title,artist,year,arts,list,my,opts={}){
   const mid=roundStep(scaleMax/2,ratingStep,scaleMax);
   if(coverObjUrl){URL.revokeObjectURL(coverObjUrl);coverObjUrl=''}
-  origCover=null;stopAudition();prevAvgStr='';displayedAvgVal=null;hasExported=false;
+  origCover=null;stopAudition();prevAvgStr='';displayedAvgVal=null;hasExported=false;ratingsDirty=false;
   album={title,artist,year:year||'',releaseDate:opts.releaseDate||'',artUrls:arts.filter(Boolean),img:null};
   tracks=list.map(t=>({...t,rating:opts.preserveRatings?roundStep(t.rating,ratingStep,scaleMax):mid}));
   selected=(typeof opts.selectedIdx==='number'&&tracks[opts.selectedIdx])?opts.selectedIdx:null;
@@ -2250,7 +2280,7 @@ async function setAlbum(title,artist,year,arts,list,my,opts={}){
   renderBackCover(title,artist,year,list);
   $('#at').textContent=title;$('#aa').textContent=[artist,year].filter(Boolean).join(' · ');
   $('#cf').value='';$('#cfName').textContent='';$('#cfReset').classList.add('hide');applyCoverState(null);
-  $('#album').classList.remove('hide');['#vid','#photoPreview','#dl','#cv'].forEach(s=>$(s).classList.add('hide'));$('#vs').textContent='';
+  $('#album').classList.remove('hide');['#vid','#photoPreview','#dl','#shareRow','#cv'].forEach(s=>$(s).classList.add('hide'));$('#vs').textContent='';
   updateSavePrompt();renderTracks(false,true);syncAudioUI();scheduleLivePreview();
   const headerH=document.querySelector('.topbar')?.offsetHeight||0;
   const targetTop=$('#album').getBoundingClientRect().top+window.scrollY-headerH;
@@ -2370,6 +2400,7 @@ function reorderTracksLive(movedIdx){
   });
 }
 function applyTrackRating(row,idx,val,syncScoreInput=true){
+  if(tracks[idx].rating!==val)ratingsDirty=true;
   tracks[idx].rating=val;const col=ratingColor(val,scaleMax),pct=(val/scaleMax)*100;
   row.style.setProperty('--score-col',col);row.style.setProperty('--pct',pct+'%');
   const r=row.querySelector('input[type=range]'),s=row.querySelector('.score-in');
@@ -2502,6 +2533,16 @@ function releaseLabel(){
   if(rd){const d=new Date(rd);if(!isNaN(d))return d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})}
   return album.year||'';
 }
+/* Picks the biggest font size at which the title fits in w within the allowed number of lines; falls back to an ellipsis */
+function fitTitle(ctx,title,w,sizes,maxLines,lhFactor){
+  for(let k=0;k<sizes.length;k++){
+    ctx.font=`600 ${sizes[k]}px ${CFONT}`;
+    const lines=wrap(ctx,title,w);
+    if(lines.length<=maxLines[k]&&lines.every(l=>ctx.measureText(l).width<=w))return{size:sizes[k],lh:Math.round(sizes[k]*lhFactor),lines};
+  }
+  const k=sizes.length-1;ctx.font=`600 ${sizes[k]}px ${CFONT}`;
+  return{size:sizes[k],lh:Math.round(sizes[k]*lhFactor),lines:titleLines(ctx,title,w,maxLines[k])};
+}
 function fit(ctx,text,w){if(ctx.measureText(text).width<=w)return text;while(text.length>1&&ctx.measureText(text+'…').width>w)text=text.slice(0,-1);return text+'…'}
 function wrap(ctx,text,w){const words=text.split(' '),lines=[];let l='';for(const wd of words){const t=l?l+' '+wd:wd;if(ctx.measureText(t).width>w&&l){lines.push(l);l=wd}else l=t}lines.push(l);return lines}
 function rrect(ctx,x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else{r=Math.min(r,w/2,h/2);ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}}
@@ -2603,27 +2644,34 @@ function outlinedText(ctx,txt,x,y,fs){
 
 /* Clean Render Typography with Animated Score Count-Up Bars */
 function drawRankedList(ctx,t,ranked,o,per,intro,cfg,theme){
-  const n=ranked.length,finalT=intro+n*per,{lx,lw,top,avail,maxRh,slideDx}=cfg,rh=Math.min(maxRh,avail/n),fs=Math.max(12,Math.floor(rh*.42));
+  const n=ranked.length,total=n*per,finalT=intro+total,{lx,lw,top,avail,maxRh}=cfg,rh=Math.min(maxRh,avail/n),fs=Math.max(12,Math.floor(rh*.42));
+  /* Each row takes ~0.5-1.1s (was ~0.15-0.55s) and rows overlap like a waterfall; the last row (#1) lands exactly at finalT */
+  const dur=Math.min(total*.85,clamp(per*2.4,.5,1.1)),stag=n>1?(total-dur)/(n-1):0;
+  const sstep=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
   for(let i=0;i<n;i++){
-    const start=intro+(n-1-i)*per,p=Math.min(1,Math.max(0,(t-start)/Math.min(.55,Math.max(.08,per*.52))));
+    const start=intro+(n-1-i)*stag,p=clamp((t-start)/dur,0,1);
     const y=Math.round(top+i*rh),rowH=Math.round(top+(i+1)*rh)-y;
     ctx.fillStyle=theme.rowBg;rrect(ctx,lx,y+2,lw,rowH-4,0);ctx.fill();
     ctx.fillStyle=theme.rowNum;ctx.font=`600 ${fs}px ${CFONT}`;ctx.fillText('#'+(i+1),lx+12,y+rowH/2+fs*.35);
     if(p<=0)continue;
     const e=ease(p),it=ranked[i],isSel=o.sel!==null&&it.i===o.sel;
-    const animVal=it.rating*e;
-    ctx.save();ctx.globalAlpha=e;ctx.translate((1-e)*slideDx,0);
-    const targetScoreTxt=it.rating.toFixed(1);
-    const displayScoreTxt=(p>=1?it.rating:animVal).toFixed(1);
+    const animVal=p>=1?it.rating:it.rating*e;                 // the number, the bar width and the bar colour all follow this one value
     ctx.font=`600 ${fs}px ${CFONT}`;
-    const scoreW=ctx.measureText(targetScoreTxt).width,barW=lw-Math.max(92,scoreW+34);
-    ctx.fillStyle=ratingColor(p>=1?it.rating:animVal,o.maxScale);
-    rrect(ctx,lx,y+2,Math.round(Math.max(10,barW*animVal/o.maxScale)),rowH-4,0);ctx.fill();
+    const scoreW=ctx.measureText(it.rating.toFixed(1)).width,barW=lw-Math.max(92,scoreW+34);
+    const finalFill=Math.round(barW*it.rating/o.maxScale),fillW=p>=1?finalFill:Math.round(barW*animVal/o.maxScale);
+    if(fillW>=1){ctx.fillStyle=ratingColor(animVal,o.maxScale);rrect(ctx,lx,y+2,fillW,rowH-4,0);ctx.fill()}
+    /* text is revealed by the bar's leading edge; the part of a label that sits past the end of the bar follows in the last stretch */
+    const clipW=Math.min(lw,fillW+(lw-finalFill)*sstep((e-.55)/.45));
+    ctx.save();ctx.beginPath();ctx.rect(lx,y,clipW,rowH);ctx.clip();
     ctx.fillStyle='#fff';ctx.font=`600 ${fs}px ${CFONT}`;
     outlinedText(ctx,'#'+(i+1),lx+12,y+rowH/2+fs*.35,fs);
     const textX=lx+12+fs*2.8,maxTextW=Math.max(40,(lx+barW)-textX-(isSel?32:8)),trackLabel=fit(ctx,it.name,maxTextW);
     outlinedText(ctx,trackLabel,textX,y+rowH/2+fs*.35,fs);
-    ctx.textAlign='right';outlinedText(ctx,displayScoreTxt,lx+lw-14,y+rowH/2+fs*.35,fs);ctx.textAlign='left';
+    ctx.restore();
+    /* score counts up in step with the bar */
+    ctx.save();ctx.globalAlpha=sstep((e-.15)/.3);
+    ctx.fillStyle='#fff';ctx.font=`600 ${fs}px ${CFONT}`;
+    ctx.textAlign='right';outlinedText(ctx,animVal.toFixed(1),lx+lw-14,y+rowH/2+fs*.35,fs);ctx.textAlign='left';
     if(isSel)eqBars(ctx,Math.round(lx+lw-24-scoreW-24),Math.round(y+rowH/2+7),t,'#fff',false);
     ctx.restore();
   }
@@ -2634,8 +2682,8 @@ function drawRankedList(ctx,t,ranked,o,per,intro,cfg,theme){
 function drawBadge(ctx,t,finalT,avg,maxScale,bx,by,maxR,numSize,lblSize,theme){
   if(t<finalT)return;
   const effAvg=effectiveBadgeAvg(avg,maxScale);
-  const p=ease(Math.min(1,(t-finalT)/.6)),v=effAvg*Math.min(1,(t-finalT)/1.0),r=maxR*p;
-  ctx.fillStyle=ratingColor(effAvg,maxScale);ctx.beginPath();ctx.arc(bx,by,r,0,Math.PI*2);ctx.fill();
+  const p=ease(Math.min(1,(t-finalT)/.6)),v=effAvg*ease(Math.min(1,(t-finalT)/1.1)),r=maxR*p;
+  ctx.fillStyle=ratingColor(v,maxScale);ctx.beginPath();ctx.arc(bx,by,r,0,Math.PI*2);ctx.fill();
   ctx.strokeStyle=theme.badgeCut;ctx.lineWidth=6;ctx.stroke();
   if(p>.7){
     ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.75)';ctx.fillStyle='#fff';ctx.font=`600 ${numSize}px ${CFONT}`;
@@ -2670,11 +2718,10 @@ function draw(ctx,t,ranked,o,per,intro){
     if(o.vinyl){const vr=109,vx=cx+cs-84+vr,vy=cy+cs/2;drawSpinningVinyl(ctx,t,o.vinyl,cx,cy,cs,vx,vy,vr);tx=vx+vr+30;bx=cx+colW-56;by=cy+cs-20;bR=54;bNum=32}
     drawCover(ctx,cx,cy,cs,theme);
     const tw=cx+colW-tx,aw=Math.max(200,tw-120);ctx.fillStyle=theme.text;ctx.font=`600 40px ${CFONT}`;
-    const lines=titleLines(ctx,album.title,tw,2);lines.forEach((l,i)=>ctx.fillText(l,tx,cy+52+i*48));
-    ctx.fillStyle=theme.muted;ctx.font=`400 26px ${CFONT}`;ctx.fillText(fit(ctx,album.artist,aw),tx,cy+52+lines.length*48+8);
-    const rel=releaseLabel();if(rel){ctx.font=`400 22px ${CFONT}`;ctx.fillText(fit(ctx,rel,aw),tx,cy+52+lines.length*48+42)}
-    if(o.np)drawNowPlayingBox(ctx,cx,404,colW,64,t,o.np,theme,14,20);
-    const top=o.np?496:420,finalT=drawRankedList(ctx,t,ranked,o,per,intro,{lx:cx,lw:colW,top,avail:1610-top,maxRh:82,slideDx:260},theme);
+    const T=fitTitle(ctx,album.title,tw,[40,34,30],[2,3,3],1.2),lines=T.lines;ctx.font=`600 ${T.size}px ${CFONT}`;lines.forEach((l,i)=>ctx.fillText(l,tx,cy+52+i*T.lh));
+    ctx.fillStyle=theme.muted;ctx.font=`400 26px ${CFONT}`;ctx.fillText(fit(ctx,album.artist,aw),tx,cy+52+lines.length*T.lh+8);
+    const rel=releaseLabel();if(rel){ctx.font=`400 22px ${CFONT}`;ctx.fillText(fit(ctx,rel,aw),tx,cy+52+lines.length*T.lh+42)}
+    const top=420,finalT=drawRankedList(ctx,t,ranked,o,per,intro,{lx:cx,lw:colW,top,avail:1610-top,maxRh:82,slideDx:260},theme);
     drawBadge(ctx,t,finalT,o.avg,o.maxScale,bx,by,bR,bNum,14,theme);
     ctx.restore();
     return;
@@ -2685,32 +2732,40 @@ function draw(ctx,t,ranked,o,per,intro){
     if(o.vinyl){const vr=91,vx=cx+cs-70+vr,vy=cy+cs/2;drawSpinningVinyl(ctx,t,o.vinyl,cx,cy,cs,vx,vy,vr);tx=vx+vr+28}
     drawCover(ctx,cx,cy,cs,theme);
     const tw=Math.max(200,cx+colW-tx-116);ctx.fillStyle=theme.text;ctx.font=`600 34px ${CFONT}`;
-    const lines=titleLines(ctx,album.title,tw,2);lines.forEach((l,i)=>ctx.fillText(l,tx,cy+46+i*42));
-    ctx.fillStyle=theme.muted;ctx.font=`400 22px ${CFONT}`;ctx.fillText(fit(ctx,album.artist,tw),tx,cy+46+lines.length*42+6);
-    const rel=releaseLabel();if(rel){ctx.font=`400 19px ${CFONT}`;ctx.fillText(fit(ctx,rel,tw),tx,cy+46+lines.length*42+34)}
-    const py=cy+cs+18;if(o.np)drawNowPlayingBox(ctx,cx,py,colW,56,t,o.np,theme,13,18);
-    const top=o.np?py+72:cy+cs+22,finalT=drawRankedList(ctx,t,ranked,o,per,intro,{lx:cx,lw:colW,top,avail:(H-36)-top,maxRh:64,slideDx:240},theme);
+    const T=fitTitle(ctx,album.title,tw,[34,29,26],[2,3,3],1.235),lines=T.lines;ctx.font=`600 ${T.size}px ${CFONT}`;lines.forEach((l,i)=>ctx.fillText(l,tx,cy+46+i*T.lh));
+    ctx.fillStyle=theme.muted;ctx.font=`400 22px ${CFONT}`;ctx.fillText(fit(ctx,album.artist,tw),tx,cy+46+lines.length*T.lh+6);
+    const rel=releaseLabel();if(rel){ctx.font=`400 19px ${CFONT}`;ctx.fillText(fit(ctx,rel,tw),tx,cy+46+lines.length*T.lh+34)}
+    const top=cy+cs+22,finalT=drawRankedList(ctx,t,ranked,o,per,intro,{lx:cx,lw:colW,top,avail:(H-36)-top,maxRh:64,slideDx:240},theme);
     drawBadge(ctx,t,finalT,o.avg,o.maxScale,cx+colW-50,cy+cs-36,48,28,12,theme);
     ctx.restore();
     return;
   }
   const W=1280,H=720;ctx.scale(1.5,1.5);
-  const cx=o.vinyl?44:60,cy=o.vinyl?54:60,cs=o.vinyl?276:340,colW=o.vinyl?440:340;
+  const cx=o.vinyl?44:60,cy=o.vinyl?54:60,cs=o.vinyl?276:340,colW=o.vinyl?440:430;
   if(o.vinyl){const vr=134,vx=cx+cs-104+vr,vy=cy+cs/2;drawSpinningVinyl(ctx,t,o.vinyl,cx,cy,cs,vx,vy,vr)}
   drawCover(ctx,cx,cy,cs,theme);
   const bg=o.vinyl?{x:cx+colW-60,y:cy+cs-16,r:62}:{x:cx+cs-18,y:cy+cs-18,r:74};   // average badge circle
-  let titleTop=o.vinyl?cy+cs+64:cy+cs+44;ctx.fillStyle=theme.text;ctx.font=`600 30px ${CFONT}`;
-  const lines=titleLines(ctx,album.title,colW,2),rel=releaseLabel(),artistTxt=(ctx.font=`400 20px ${CFONT}`,fit(ctx,album.artist,colW));
-  ctx.font=`600 30px ${CFONT}`;let textW=Math.max(...lines.map(l=>ctx.measureText(l).width));
-  ctx.font=`400 20px ${CFONT}`;textW=Math.max(textW,ctx.measureText(artistTxt).width);
-  ctx.font=`400 17px ${CFONT}`;if(rel)textW=Math.max(textW,ctx.measureText(rel).width);
-  /* if the text block would run under the average badge, drop it below the badge instead */
-  const blockTop=titleTop-26,blockBot=titleTop+lines.length*38+(rel?34:12);
-  if(cx+textW>bg.x-bg.r-10&&blockTop<bg.y+bg.r+10&&blockBot>bg.y-bg.r-10)titleTop=bg.y+bg.r+14+26;
-  ctx.fillStyle=theme.text;ctx.font=`600 30px ${CFONT}`;lines.forEach((l,i)=>ctx.fillText(l,cx,titleTop+i*38));
-  ctx.fillStyle=theme.muted;ctx.font=`400 20px ${CFONT}`;ctx.fillText(artistTxt,cx,titleTop+lines.length*38+4);
-  if(rel){ctx.font=`400 17px ${CFONT}`;ctx.fillText(rel,cx,titleTop+lines.length*38+30)}
-  if(o.np)drawNowPlayingBox(ctx,cx,H-96,colW,64,t,o.np,theme,13,18);
+  const baseTop=o.vinyl?cy+cs+64:cy+cs+44,rel=releaseLabel(),bottomLimit=H-24;
+  ctx.font=`400 20px ${CFONT}`;const artistTxt=fit(ctx,album.artist,colW);
+  /* try the largest title size first; shrink / allow a 3rd line only when the title needs it. If the block would run
+     under the average badge it is dropped below the badge, and a size is only accepted if it still fits on the canvas. */
+  const place=(sz,ml,force)=>{
+    const lh=Math.round(sz*1.27);ctx.font=`600 ${sz}px ${CFONT}`;
+    let lines=wrap(ctx,album.title,colW);
+    if(!(lines.length<=ml&&lines.every(l=>ctx.measureText(l).width<=colW))){if(!force)return null;lines=titleLines(ctx,album.title,colW,ml)}
+    let textW=Math.max(...lines.map(l=>ctx.measureText(l).width));
+    ctx.font=`400 20px ${CFONT}`;textW=Math.max(textW,ctx.measureText(artistTxt).width);
+    ctx.font=`400 17px ${CFONT}`;if(rel)textW=Math.max(textW,ctx.measureText(rel).width);
+    const blockH=lines.length*lh+(rel?34:12);let titleTop=baseTop;
+    if(cx+textW>bg.x-bg.r-10&&titleTop-sz*.85<bg.y+bg.r+10&&titleTop+blockH>bg.y-bg.r-10)titleTop=bg.y+bg.r+14+sz*.85;
+    return{sz,lh,lines,titleTop,bottom:titleTop+blockH};
+  };
+  let L=null;
+  for(const [sz,ml] of [[30,2],[27,2],[27,3],[24,3],[24,4],[21,4]]){L=place(sz,ml,false);if(L&&L.bottom<=bottomLimit)break;L=null}
+  if(!L)L=place(21,4,true);
+  ctx.fillStyle=theme.text;ctx.font=`600 ${L.sz}px ${CFONT}`;L.lines.forEach((l,i)=>ctx.fillText(l,cx,L.titleTop+i*L.lh));
+  ctx.fillStyle=theme.muted;ctx.font=`400 20px ${CFONT}`;ctx.fillText(artistTxt,cx,L.titleTop+L.lines.length*L.lh+4);
+  if(rel){ctx.font=`400 17px ${CFONT}`;ctx.fillText(rel,cx,L.titleTop+L.lines.length*L.lh+30)}
   const finalT=drawRankedList(ctx,t,ranked,o,per,intro,{lx:520,lw:720,top:50,avail:620,maxRh:64,slideDx:260},theme);
   drawBadge(ctx,t,finalT,o.avg,o.maxScale,o.vinyl?cx+colW-60:cx+cs-18,o.vinyl?cy+cs-16:cy+cs-18,o.vinyl?62:74,o.vinyl?36:44,o.vinyl?15:16,theme);
   ctx.restore();
@@ -2869,13 +2924,45 @@ function onExportSuccess(){
   updateSavePrompt();
 }
 
+/* ---------- Share link for the photo ---------- */
+let lastShareBlob=null,lastShareDims={w:1920,h:1080},lastShareUrl='';
+/* Smaller JPEG copy for sharing (chat apps like WhatsApp skip previews for big images) */
+async function makeShareJpeg(src){
+  const sc=Math.min(1,1400/Math.max(src.width,src.height));
+  const c=document.createElement('canvas');c.width=Math.round(src.width*sc);c.height=Math.round(src.height*sc);
+  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(src,0,0,c.width,c.height);
+  let blob=null;
+  for(const q of [.88,.8,.7,.6]){blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(blob&&blob.size<=300*1024)break}
+  return {blob,w:c.width,h:c.height};
+}
+$('#shareBtn').onclick=async()=>{
+  const msg=$('#shareMsg'),btn=$('#shareBtn');
+  if(!lastShareBlob){msg.textContent='make the photo first.';return}
+  if(!SHARE_ENDPOINT){msg.textContent='sharing is not set up yet: put your share worker URL in SHARE_ENDPOINT (see SHARE_SETUP.md).';return}
+  btn.disabled=true;
+  try{
+    if(!lastShareUrl){
+      msg.textContent='uploading...';
+      const avg=tracks.length?tracks.reduce((a,t)=>a+t.rating,0)/tracks.length:0;
+      const q=new URLSearchParams({title:album.title||'',artist:album.artist||'',avg:avg.toFixed(1),max:String(scaleMax),w:lastShareDims.w,h:lastShareDims.h});
+      const headers={'Content-Type':'image/jpeg'};if(SHARE_TOKEN)headers['X-Share-Token']=SHARE_TOKEN;
+      const r=await fetch(SHARE_ENDPOINT.replace(/\/$/,'')+'/upload?'+q,{method:'POST',headers,body:lastShareBlob});
+      if(!r.ok)throw new Error(r.status===413?'image too large':r.status===401?'wrong share token':'server said '+r.status);
+      const d=await r.json();if(!d.url)throw new Error('unexpected response');lastShareUrl=d.url;
+    }
+    let copied=false;try{await navigator.clipboard.writeText(lastShareUrl);copied=true}catch(e){}
+    msg.textContent=(copied?'link copied: ':'copy this link: ')+lastShareUrl;
+  }catch(e){msg.textContent='could not create the link ('+(e.message||'network error')+').'}
+  finally{btn.disabled=false}
+};
+
 $('#goPhoto').onclick=async()=>{
   if(!tracks.length){$('#vs').textContent='load an album first.';return}
   setExportBusy(true);$('#vs').textContent='rendering photo...';
   if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,400))]);
   const ranked=tracks.map((t,i)=>({...t,i})).sort((a,b)=>b.rating-a.rating||a.i-b.i),cfg=buildRenderConfig(true),per=0.5;
   const cv=$('#cv'),ctx=cv.getContext('2d',{alpha:false})||cv.getContext('2d');cv.width=cfg.W;cv.height=cfg.H;
-  ['#vid','#photoPreview','#dl','#pg','#cv'].forEach(s=>$(s).classList.add('hide'));
+  ['#vid','#photoPreview','#dl','#shareRow','#pg','#cv'].forEach(s=>$(s).classList.add('hide'));
   try{
     draw(ctx,INTRO+ranked.length*per+1.2,ranked,cfg.o,per,INTRO);
     const blob=await new Promise((res,rej)=>{try{cv.toBlob(b=>b?res(b):rej(new Error('could not create image.')),'image/png')}catch(err){rej(err)}});
@@ -2886,6 +2973,9 @@ $('#goPhoto').onclick=async()=>{
     if(imgEl.complete)scrollToPreviewEl(imgEl);
     const a=$('#dl');a.href=lastPhotoUrl;a.download=(album.title||'ranking').replace(/[^\w\- ]+/g,'')+'-'+cfg.aspect+'-ranking.png';a.textContent='download .png';a.classList.remove('hide');
     $('#vs').textContent='photo ready.';
+    lastShareUrl='';lastShareBlob=null;$('#shareMsg').textContent='';
+    try{const sh=await makeShareJpeg(cv);lastShareBlob=sh.blob;lastShareDims={w:sh.w,h:sh.h}}catch(e){}
+    if(lastShareBlob)$('#shareRow').classList.remove('hide');
     onExportSuccess();
   }catch(err){$('#vs').textContent='could not export photo ('+(err.message||'cover blocked by CORS; use replace cover')+').'}
   finally{setExportBusy(false)}
@@ -2904,7 +2994,7 @@ $('#go').onclick=async()=>{
   let actx=null,A=null;
   try{if(src!=='none'){actx=new(window.AudioContext||window.webkitAudioContext)();await actx.resume();A=await getAudioBuffer(actx)}}
   catch(err){if(actx)try{actx.close()}catch(e){}$('#vs').textContent=err.message;setExportBusy(false);return}
-  ['#vid','#photoPreview','#dl','#cv'].forEach(s=>$(s).classList.add('hide'));$('#pg').value=0;$('#pg').classList.remove('hide');
+  ['#vid','#photoPreview','#dl','#shareRow','#cv'].forEach(s=>$(s).classList.add('hide'));$('#pg').value=0;$('#pg').classList.remove('hide');
 
   try{
     $('#vs').textContent='rendering video...';
