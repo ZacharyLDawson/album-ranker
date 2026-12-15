@@ -1,0 +1,3604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>album-ranker experimental — rate tracks &amp; export album ranking videos or photos</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Search any album, rate every track from 0 to 10 with interactive vinyl previews, attach a soundtrack, and export 16:9, 9:16, or 1:1 ranking videos and photos.">
+<meta property="og:title" content="album-ranker">
+<meta property="og:description" content="Search an album, rate every track, attach audio, and export 16:9, 9:16, or 1:1 ranking videos and photos.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://zacharyldawson.github.io/album-ranker/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#000000;
+  --bg-alt:#0a0a0a;
+  --surface:#111111;
+  --text:#ffffff;
+  --text-muted:#8a8a8a;
+  --text-dim:#5a5a5a;
+  --border:#1f1f1f;
+  --accent:#ffffff;
+  --inverse-bg:#ffffff;
+  --inverse-text:#000000;
+  --mono:"SF Mono","JetBrains Mono","IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box;border-radius:0}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--mono);
+  font-size:14px;
+  font-weight:400;
+  line-height:1.5;
+  font-variant-numeric:tabular-nums;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+:focus-visible{outline:1px solid var(--accent);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.container{max-width:940px;margin:0 auto;padding:0 20px}
+
+/* ---------- UI Fade-In & View Slide Animations ---------- */
+@keyframes uiFadeSlideUp{
+  from{opacity:0;transform:translateY(8px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes viewSlideFromRight{
+  from{opacity:0;transform:translateX(26px)}
+  to{opacity:1;transform:translateX(0)}
+}
+@keyframes viewSlideFromLeft{
+  from{opacity:0;transform:translateX(-26px)}
+  to{opacity:1;transform:translateX(0)}
+}
+.view-enter-right{animation:viewSlideFromRight .32s cubic-bezier(.22,1,.36,1) both}
+.view-enter-left{animation:viewSlideFromLeft .32s cubic-bezier(.22,1,.36,1) both}
+
+/* ---------- Top Navigation / Logo & Mobile 3-Line Drawer ---------- */
+.topbar{border-bottom:1px solid var(--border);background:var(--bg);position:sticky;top:0;z-index:50}
+.topbar-inner{
+  max-width:940px;margin:0 auto;padding:16px 20px;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+}
+.cli-logo{
+  display:inline-flex;align-items:center;gap:8px;
+  color:var(--text);text-decoration:none;
+  font-size:16px;font-weight:600;line-height:1.2;
+}
+.cli-logo .cursor{
+  display:inline-block;width:8px;height:16px;
+  background:var(--text);vertical-align:middle;
+  animation:blink 1.1s steps(1) infinite;
+}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+.navlinks{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  font-size:12px;color:var(--text-dim);
+}
+.navlinks a{
+  color:var(--text-muted);text-decoration:none;
+  display:inline-flex;align-items:center;
+}
+.navlinks a:hover,.navlinks a.active{
+  color:var(--text);text-decoration:underline;text-underline-offset:4px;
+}
+.navlinks a.active{font-weight:600}
+.navlinks a.gh-link{color:var(--text-muted);text-decoration:none}
+.navlinks a.gh-link:hover{color:var(--text);text-decoration:none}
+.navlinks svg{width:15px;height:15px;display:block;fill:currentColor}
+
+/* Mobile 3-Line Hamburger Button & svh Drawer */
+.menu-btn{
+  display:none;
+  width:38px;height:36px;padding:0;
+  background:transparent;color:var(--text);border:1px solid var(--border);
+  align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.menu-btn:hover:not(:disabled){background:var(--inverse-bg);color:var(--inverse-text);border-color:var(--inverse-bg)}
+.menu-bars{
+  display:flex;flex-direction:column;justify-content:space-between;
+  width:16px;height:12px;
+}
+.menu-bars span{
+  display:block;width:100%;height:1.5px;background:currentColor;
+  transition:transform .24s cubic-bezier(.22,1,.36,1),opacity .2s ease;
+}
+.menu-btn[aria-expanded="true"] .menu-bars span:nth-child(1){transform:translateY(5.25px) rotate(45deg)}
+.menu-btn[aria-expanded="true"] .menu-bars span:nth-child(2){opacity:0}
+.menu-btn[aria-expanded="true"] .menu-bars span:nth-child(3){transform:translateY(-5.25px) rotate(-45deg)}
+
+.nav-backdrop{
+  display:none;position:fixed;inset:0;z-index:45;
+  background:rgba(0,0,0,0.72);
+}
+.nav-backdrop.open{display:block}
+
+@media(max-width:640px){
+  .menu-btn{display:inline-flex}
+  .navlinks{
+    display:none;
+    position:fixed;top:0;right:0;bottom:0;
+    width:min(280px,82vw);
+    height:100svh;min-height:100svh;
+    background:var(--bg);
+    border-left:1px solid var(--border);
+    padding:76px 24px 32px;
+    flex-direction:column;align-items:stretch;gap:0;
+    z-index:48;
+    overflow-y:auto;
+  }
+  .navlinks.open{
+    display:flex;
+    animation:viewSlideFromRight .26s cubic-bezier(.22,1,.36,1) both;
+  }
+  .navlinks span{display:none}
+  .navlinks a{
+    padding:14px 0;
+    border-bottom:1px solid var(--border);
+    font-size:14px;
+    justify-content:space-between;
+  }
+  .navlinks a.gh-link{margin-top:8px;border-bottom:0;gap:8px;justify-content:flex-start}
+  .navlinks a.gh-link::after{content:"github"}
+}
+
+/* ---------- Sections & Typography ---------- */
+.section{
+  padding:32px 0;border-bottom:1px solid var(--border);
+  animation:uiFadeSlideUp .38s cubic-bezier(.22,1,.36,1) both;
+}
+.section:last-of-type{border-bottom:0}
+h1{font-size:40px;font-weight:600;line-height:1.2;margin:0 0 8px;letter-spacing:-.02em}
+h2{font-size:20px;font-weight:600;line-height:1.2;margin:0 0 16px}
+.muted{color:var(--text-muted)}
+.dim{color:var(--text-dim)}
+.fs-12{font-size:12px}
+
+.man-block{
+  background:var(--bg-alt);border:1px solid var(--border);
+  padding:16px;margin:16px 0 24px;
+  font-size:12px;color:var(--text-muted);
+}
+.man-block div{display:flex;gap:16px;padding:2px 0}
+.man-block span.k{color:var(--text);font-weight:600;min-width:24px}
+
+/* ---------- Forms, Buttons & Thematic Checkboxes ---------- */
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=text],input[type=email],input[type=password],input[type=number],select,textarea{
+  background:var(--bg);color:var(--text);
+  border:1px solid var(--border);
+  padding:8px 12px;
+  font-family:var(--mono);font-size:14px;font-weight:400;line-height:1.5;
+}
+input[type=text]::placeholder,input[type=email]::placeholder,input[type=password]::placeholder,textarea::placeholder{color:var(--text-dim)}
+input[type=text]:focus,input[type=email]:focus,input[type=password]:focus,input[type=number]:focus,select:focus,textarea:focus{
+  outline:none;border-color:var(--accent);
+}
+input[type=text],input[type=email],input[type=password]{flex:1;min-width:180px}
+textarea{width:100%;min-height:96px;resize:vertical}
+input:disabled{opacity:.4;cursor:not-allowed}
+input[type=color]{
+  width:38px;height:38px;padding:2px;
+  background:var(--bg);border:1px solid var(--border);
+  cursor:pointer;flex-shrink:0;
+}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+input[type=color]::-webkit-color-swatch{border:0}
+input[type=color]::-moz-color-swatch{border:0}
+
+/* Sharp Thematic Checkboxes (20px Desktop / 24px Mobile) */
+input[type=checkbox]{
+  -webkit-appearance:none;appearance:none;
+  width:20px;height:20px;margin:0;
+  background:var(--bg);
+  border:1px solid var(--text-muted);
+  display:inline-grid;place-content:center;
+  cursor:pointer;flex-shrink:0;
+  transition:border-color .15s ease,background-color .15s ease;
+}
+input[type=checkbox]:hover:not(:disabled){border-color:var(--text)}
+input[type=checkbox]::before{
+  content:"";
+  width:10px;height:6px;
+  border-left:2px solid var(--inverse-text);
+  border-bottom:2px solid var(--inverse-text);
+  transform:rotate(-45deg) scale(0);
+  transform-origin:center;
+  margin-top:-2px;
+  transition:transform .14s cubic-bezier(.22,1,.36,1);
+}
+input[type=checkbox]:checked{
+  background:var(--inverse-bg);
+  border-color:var(--inverse-bg);
+}
+input[type=checkbox]:checked::before{
+  transform:rotate(-45deg) scale(1);
+}
+@media(max-width:560px){
+  input[type=checkbox]{width:24px;height:24px}
+  input[type=checkbox]::before{width:12px;height:7px}
+}
+
+button{
+  background:var(--inverse-bg);color:var(--inverse-text);
+  border:1px solid var(--inverse-bg);
+  padding:8px 16px;
+  font-family:var(--mono);font-size:14px;font-weight:600;line-height:1.5;
+  cursor:pointer;
+}
+button:hover:not(:disabled){background:var(--bg);color:var(--text)}
+button.sec{background:transparent;color:var(--text);border:1px solid var(--text)}
+button.sec:hover:not(:disabled){background:var(--inverse-bg);color:var(--inverse-text)}
+button.btn-file{padding:6px 12px;font-size:12px;line-height:1.4}
+button.danger{background:transparent;color:#f87171;border:1px solid var(--border)}
+button.danger:hover:not(:disabled){background:#f87171;color:#000;border-color:#f87171}
+button:disabled{opacity:.4;cursor:not-allowed}
+
+.file-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.file-name{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- Status & Results ---------- */
+#status,.msg-box{min-height:24px;margin:16px 0 0;font-size:12px;color:var(--text-muted)}
+#status.err,.msg-box.err{
+  color:var(--text);background:var(--bg-alt);
+  border:1px solid var(--text);padding:8px 12px;
+}
+#rh{margin:24px 0 16px;font-size:12px;font-weight:600;color:var(--text-muted);text-transform:lowercase}
+.results{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+  border-top:1px solid var(--border);border-left:1px solid var(--border);
+  margin:0 0 16px;
+}
+button.res{
+  position:relative;overflow:hidden;isolation:isolate;
+  background:var(--bg);color:#fff;border:0;
+  border-right:1px solid var(--border);border-bottom:1px solid var(--border);
+  padding:10px;text-align:left;font-weight:400;
+  display:flex;flex-direction:column;gap:8px;
+  animation:uiFadeSlideUp .34s cubic-bezier(.22,1,.36,1) var(--stagger,0ms) both;
+}
+button.res:hover:not(:disabled),button.res:focus-visible{background:var(--bg);color:#fff}
+button.res::before{
+  content:"";position:absolute;inset:0;background:#fff;
+  transform:translateY(102%);transition:transform .28s cubic-bezier(.22,1,.36,1);
+  z-index:1;pointer-events:none;
+}
+button.res:hover::before,button.res:focus-visible::before{transform:translateY(0)}
+.res-thumb{position:relative;z-index:2;width:100%;background:var(--surface);border:1px solid var(--border)}
+.res-thumb img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.res-info{
+  position:relative;z-index:3;color:#fff;mix-blend-mode:difference;
+  display:flex;flex-direction:column;gap:2px;width:100%;
+}
+.res-info b{display:block;font-size:12px;font-weight:600;line-height:1.25;color:#fff}
+.res-info .res-sub{display:block;font-size:12px;line-height:1.25;color:#b0b0b0}
+
+.more-wrap{margin:0 0 24px}
+button.more-btn{
+  width:100%;padding:8px 12px;font-size:12px;font-weight:600;
+  background:var(--bg-alt);color:var(--text-muted);border:1px solid var(--border);
+  display:flex;justify-content:space-between;align-items:center;
+}
+button.more-btn:hover:not(:disabled){background:var(--bg-alt);color:var(--text);border-color:var(--text)}
+
+/* ---------- Manual Entry ---------- */
+details#manual{margin:16px 0 0}
+details#manual summary{
+  cursor:pointer;list-style:none;padding:8px 12px;
+  border:1px solid var(--border);background:var(--bg-alt);
+  font-size:12px;color:var(--text-muted);
+  display:flex;justify-content:space-between;align-items:center;
+}
+details#manual summary::-webkit-details-marker{display:none}
+details#manual summary::after{content:"[+]";color:var(--text)}
+details#manual[open] summary{border-color:var(--text);color:var(--text)}
+details#manual[open] summary::after{content:"[-]"}
+.manual-body{
+  border:1px solid var(--border);border-top:0;
+  background:var(--bg-alt);padding:16px;
+  display:grid;gap:16px;
+}
+.thumb{width:48px;height:48px;object-fit:cover;border:1px solid var(--border)}
+
+/* ---------- Album Header, 208x208 3D Flipping Sleeve & Scaled Interactive Vinyl ---------- */
+.deck{
+  display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap;margin-bottom:24px;
+  animation:uiFadeSlideUp .4s cubic-bezier(.22,1,.36,1) both;
+}
+.turntable{
+  display:flex;align-items:center;position:relative;flex-shrink:0;
+  width:384px;height:208px;user-select:none;
+}
+.sleeve{
+  width:208px;height:208px;position:relative;z-index:3;
+  flex-shrink:0;perspective:840px;
+}
+.sleeve-hit{
+  width:100%;height:100%;position:relative;
+  cursor:pointer;touch-action:manipulation;
+}
+.sleeve-inner{
+  width:100%;height:100%;position:relative;
+  transform-style:preserve-3d;
+  will-change:transform;
+}
+.sleeve-face{
+  position:absolute;inset:0;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  border:0;
+  background:var(--surface);
+  overflow:hidden;
+}
+.sleeve-front{transform:rotateY(0deg)}
+.sleeve-back{
+  transform:rotateY(180deg);
+  background:#0a0a0a;
+  border:1px solid var(--border);
+  padding:9px 11px 8px;
+  display:flex;flex-direction:column;justify-content:space-between;gap:4px;
+  color:#ffffff;
+}
+.sb-head{
+  display:flex;flex-direction:column;gap:2px;
+  padding-bottom:4px;border-bottom:1px solid #262626;
+}
+.sb-title-row{
+  display:flex;align-items:baseline;justify-content:space-between;gap:6px;
+}
+.sb-title{
+  font-size:11px;font-weight:600;line-height:1.15;color:#ffffff;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.sb-year{font-size:9.5px;color:#ffffff;flex-shrink:0}
+.sb-artist{
+  font-size:9.5px;line-height:1.15;color:#ffffff;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.sb-tracks{
+  flex:1;min-height:0;
+  display:grid;gap:1.5px 8px;align-content:start;
+  overflow:hidden;
+  font-size:9px;line-height:1.25;
+}
+.sb-tracks.cols-2{grid-template-columns:1fr 1fr}
+.sb-tracks.cols-3{grid-template-columns:1fr 1fr 1fr;font-size:8px;gap:1px 5px;line-height:1.2}
+.sb-tr{display:flex;gap:3px;min-width:0;color:#ffffff}
+.sb-tr span:first-child{color:rgba(255,255,255,0.82);flex-shrink:0}
+.sb-tr span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffffff}
+.sb-more{font-size:8.5px;color:#ffffff;grid-column:1/-1}
+.sb-foot{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  padding-top:4px;border-top:1px solid #222222;
+}
+.sb-cat{
+  font-size:8.5px;letter-spacing:0.03em;color:#ffffff;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.sb-barcode{
+  width:56px;height:13px;display:block;flex-shrink:0;fill:#ffffff;
+}
+
+.sleeve-glint{
+  position:absolute;top:-25%;bottom:-25%;left:-85%;width:52%;
+  pointer-events:none;opacity:0;
+  transform:skewX(-22deg) translateX(0);
+  background:linear-gradient(90deg,
+    transparent 0%,
+    rgba(255,255,255,.06) 22%,
+    rgba(255,255,255,.4) 50%,
+    rgba(255,255,255,.06) 78%,
+    transparent 100%);
+}
+.sleeve-glint.run{
+  animation:sleeveGlintSweep 0.68s cubic-bezier(.22,1,.36,1) forwards;
+}
+@keyframes sleeveGlintSweep{
+  0%{opacity:0;transform:skewX(-22deg) translateX(0)}
+  18%{opacity:1}
+  82%{opacity:1}
+  100%{opacity:0;transform:skewX(-22deg) translateX(460%)}
+}
+
+.sleeve img{width:100%;height:100%;object-fit:cover;display:block}
+.sleeve-empty{
+  width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+  font-size:36px;color:var(--text-dim);
+}
+
+/* Non-clickable Vinyl Wrap (borderless center label) */
+.vinyl-wrap{
+  position:relative;z-index:2;margin-left:-72px;
+  width:204px;height:204px;padding:0;border:0;background:transparent;
+  display:flex;align-items:center;justify-content:center;
+  pointer-events:none;
+}
+.vinyl-disc{
+  width:204px;height:204px;border-radius:50%;position:relative;
+  background:radial-gradient(circle at center,#000 0 28%,#1f1f1f 28.5% 29.2%,#080808 29.5% 38%,#1f1f1f 38.5% 39.2%,#080808 39.5% 50%,#222 50.5% 51.2%,#080808 51.5% 63%,#1f1f1f 63.5% 64.2%,#070707 64.5% 76%,#222 76.5% 77.2%,#070707 77.5% 90%,#262626 90.5% 91.2%,#0a0a0a 91.5% 100%);
+  border:0;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+  animation:vinylSpin 1.8s linear infinite;
+  animation-play-state:paused;
+  will-change:transform;
+}
+.vinyl-disc.spinning{animation-play-state:running}
+.vinyl-disc::before{
+  content:"";position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 20deg,transparent 0deg 35deg,rgba(255,255,255,.14) 48deg 62deg,transparent 74deg 205deg,rgba(255,255,255,.11) 216deg 232deg,transparent 244deg 360deg);
+  pointer-events:none;
+}
+.vinyl-label{
+  width:72px;height:72px;border-radius:50%;
+  background:var(--surface);border:0;
+  position:relative;z-index:2;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+}
+.vinyl-label img{width:100%;height:100%;object-fit:cover;display:block}
+.vinyl-label-txt{font-size:15px;font-weight:600;color:var(--text)}
+.vinyl-spindle{
+  position:absolute;width:11px;height:11px;border-radius:50%;
+  background:var(--bg);border:0;z-index:3;
+}
+.tonearm-wrap{
+  position:absolute;left:295px;top:-5px;width:82px;height:174px;z-index:5;
+  transform-origin:61.5px 19.3px;transform:rotate(0deg);
+  transition:transform .45s cubic-bezier(.22,1,.36,1);
+  will-change:transform;cursor:grab;touch-action:none;
+}
+.tonearm-wrap.dragging{transition:none;cursor:grabbing}
+.tonearm-wrap svg{width:100%;height:100%;display:block;overflow:visible}
+.tonearm-hit{fill:transparent;pointer-events:all}
+
+@media(max-width:440px){
+  .turntable{width:336px;height:182px}
+  .sleeve{width:182px;height:182px}
+  .vinyl-wrap{margin-left:-63px;width:178px;height:178px}
+  .vinyl-disc{width:178px;height:178px}
+  .vinyl-label{width:64px;height:64px}
+  .vinyl-spindle{width:9px;height:9px}
+  .tonearm-wrap{left:258px;top:-4px;width:72px;height:152px;transform-origin:54px 16.9px}
+  .sb-title{font-size:10px}
+  .sb-year,.sb-artist{font-size:9px}
+  .sb-tracks{font-size:8.5px}
+  .sb-tracks.cols-3{font-size:7.5px}
+}
+
+@keyframes vinylSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){
+  .vinyl-disc{animation:none!important}
+  .tonearm-wrap,.res::before,.section,.deck,.track,.view-enter-right,.view-enter-left{transition:none!important;animation:none!important}
+  .eq i{animation:none!important;height:10px}
+  .cli-logo .cursor{animation:none}
+  .odo-strip{transition:none!important}
+}
+
+.deck-meta{flex:1;min-width:260px;display:grid;gap:8px}
+.album-title{font-size:28px;font-weight:600;line-height:1.2;margin:0}
+.album-artist{font-size:14px;color:var(--text-muted)}
+.avg-row{
+  margin-top:8px;padding:12px 16px;
+  background:var(--bg-alt);border:1px solid var(--border);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;gap:4px;
+}
+#avg{margin:0;font-size:14px;color:var(--text-muted)}
+#avg b{
+  display:inline-flex;align-items:baseline;justify-content:center;
+  font-size:28px;font-weight:600;line-height:1.2;
+  font-variant-numeric:tabular-nums;
+  transition:color .45s ease;
+}
+/* Odometer: each digit is a window onto a vertical 0-9 reel */
+.odo-col{height:1.2em;overflow:hidden}
+.odo-strip{
+  display:flex;flex-direction:column;
+  /* expo-out: fast start, long settle, never overshoots (no bounce) */
+  transition:transform var(--odo-ms,450ms) cubic-bezier(.16,1,.3,1);
+  will-change:transform;
+}
+.odo-strip span{display:block;height:1.2em;line-height:1.2em;text-align:center}
+.odo-dot{height:1.2em;line-height:1.2em}
+.odo-instant .odo-strip{transition:none!important}
+
+.vinyl-readout{
+  background:var(--bg-alt);border:1px solid var(--border);
+  padding:8px 12px;margin-bottom:16px;
+  font-size:12px;color:var(--text-muted);
+  display:flex;flex-direction:column;align-items:stretch;gap:12px;
+}
+#vinylStateText{display:block;min-width:0;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vinyl-readout .scale-controls{justify-content:flex-start}
+.vinyl-readout b{color:var(--text);font-weight:600}
+.scale-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.scale-bar{display:flex;align-items:center;gap:4px}
+.scale-btn{
+  padding:2px 8px;font-size:12px;line-height:1.4;
+  background:transparent;color:var(--text-muted);border:1px solid var(--border);
+}
+.scale-btn:hover:not(:disabled){background:var(--bg);color:var(--text);border-color:var(--text)}
+.scale-btn.on{background:var(--inverse-bg);color:var(--inverse-text);border-color:var(--inverse-bg)}
+#cn{font-size:12px;color:var(--text-muted);margin-top:4px}
+
+/* ---------- Save Prompt Banner (Bottom of Export, No White Background) ---------- */
+.save-prompt{
+  margin:16px 0 0;padding:12px 14px;
+  background:var(--bg-alt);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  font-size:12px;
+}
+.save-prompt-txt{color:var(--text-muted);flex:1;min-width:200px}
+.save-prompt-txt b{color:var(--text);font-weight:600}
+.save-prompt-actions{display:flex;align-items:center;gap:8px}
+.icon-close{
+  padding:4px 8px;font-size:14px;line-height:1;
+  background:transparent;color:var(--text-muted);border:1px solid transparent;
+}
+.icon-close:hover:not(:disabled){color:var(--text);border-color:var(--border);background:var(--bg)}
+
+/* ---------- Tracklist with Expanded Y-Axis Range Slider Hitboxes ---------- */
+.track-head{
+  display:grid;grid-template-columns:28px 1fr 36px 36px clamp(210px,38vw,320px) 48px;
+  gap:8px;padding:8px 0;
+  border-top:1px solid var(--border);border-bottom:1px solid var(--border);
+  font-size:12px;color:var(--text-dim);
+}
+#tracks{display:flex;flex-direction:column}
+.track{
+  display:grid;grid-template-columns:28px 1fr 36px 36px clamp(210px,38vw,320px) 48px;
+  gap:8px;align-items:center;
+  padding:10px 0;
+  border-bottom:1px solid var(--border);
+}
+.track.track-enter{
+  opacity:0;
+  transform:translateY(8px);
+}
+.track.track-enter.in-view{
+  animation:uiFadeSlideUp .32s cubic-bezier(.22,1,.36,1) var(--row-delay,0ms) forwards;
+}
+.track.sel{background:var(--surface);border-left:2px solid var(--text);padding-left:8px}
+.track .n{color:var(--text-dim);text-align:right;font-size:12px}
+.track-title{font-size:14px;line-height:1.35;min-width:0;word-break:break-word}
+.track button{
+  padding:4px 0;width:36px;height:30px;font-size:12px;
+  background:transparent;color:var(--text);border:1px solid var(--border);
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.track button:hover{border-color:var(--text);background:var(--inverse-bg);color:var(--inverse-text)}
+.track button.on{background:var(--inverse-bg);color:var(--inverse-text);border-color:var(--inverse-bg)}
+.slider-wrap{display:flex;align-items:center;gap:8px;min-width:0}
+.slider-wrap input[type=range]{flex:1;min-width:0}
+.nudge-pair{display:inline-flex;align-items:center;flex-shrink:0}
+.track button.nudge{
+  width:24px;height:24px;padding:0;
+  font-size:14px;font-weight:600;line-height:1;
+  background:var(--bg);color:var(--text);border:1px solid var(--border);
+  flex-shrink:0;
+}
+.track button.nudge+button.nudge{margin-left:-1px}
+.track button.nudge:hover,.track button.nudge:focus-visible{position:relative;z-index:2;border-color:var(--text)}
+.track button.nudge:hover{background:var(--inverse-bg);color:var(--inverse-text)}
+input[type=text].score-in{
+  flex:none;min-width:0;width:48px;padding:2px 4px;
+  background:transparent;border:1px solid transparent;
+  font-weight:600;font-size:16px;text-align:right;line-height:1.3;
+  color:var(--score-col,#fff);font-variant-numeric:tabular-nums;
+}
+input[type=text].score-in:hover{border-color:var(--border)}
+input[type=text].score-in:focus{border-color:var(--text);background:var(--bg)}
+
+/* Expanded Y-Axis Touch/Click Hitbox (34px desktop, 40px mobile) with crisp 4px visual track */
+input[type=range]{
+  -webkit-appearance:none;appearance:none;
+  width:100%;height:34px;margin:0;padding:0;
+  background:transparent;
+  outline:none;cursor:pointer;
+  accent-color:var(--score-col,#fff);
+  touch-action:pan-y;
+}
+input[type=range]::-webkit-slider-runnable-track{
+  width:100%;height:4px;
+  background:linear-gradient(to right,var(--score-col,#fff) 0% var(--pct,50%),var(--border) var(--pct,50%) 100%);
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;
+  width:6px;height:18px;margin-top:-7px;
+  background:var(--score-col,#fff);border:0;cursor:pointer;
+}
+input[type=range]::-moz-range-track{
+  width:100%;height:4px;
+  background:linear-gradient(to right,var(--score-col,#fff) 0% var(--pct,50%),var(--border) var(--pct,50%) 100%);
+}
+input[type=range]::-moz-range-thumb{
+  width:6px;height:18px;background:var(--score-col,#fff);border:0;border-radius:0;cursor:pointer;
+}
+
+.eq{display:inline-flex;gap:2px;align-items:flex-end;height:12px}
+.eq i{width:2px;background:currentColor;animation:eq .8s infinite ease-in-out;height:3px;display:block}
+.eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}
+@keyframes eq{0%,100%{height:3px}50%{height:12px}}
+
+/* ---------- Soundtrack & Waveform Scrubber ---------- */
+.panel{background:var(--bg-alt);border:1px solid var(--border);padding:16px}
+.scrubber-box{
+  margin-top:16px;padding-top:16px;border-top:1px solid var(--border);
+  display:grid;gap:10px;
+}
+.scrubber-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.scrubber-bounds{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.scrubber-bounds label{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted)}
+.scrubber-bounds input[type=number]{width:72px;padding:4px 8px;font-size:12px}
+#audioWave{
+  width:100%;height:72px;display:block;margin:0;
+  border:1px solid var(--border);background:var(--bg);
+  cursor:ew-resize;touch-action:none;
+}
+.fade-opts{
+  margin-top:16px;padding-top:16px;border-top:1px solid var(--border);
+  display:flex;gap:16px;flex-wrap:wrap;align-items:center;
+}
+.fade-opt{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted);cursor:pointer}
+.fade-opt input[type=number]{width:72px;padding:6px 8px;font-size:12px}
+#ainfo{margin:16px 0 0;font-size:12px;color:var(--text-muted)}
+
+/* ---------- Export ---------- */
+.export-controls{background:var(--bg-alt);border:1px solid var(--border);padding:16px;display:grid;gap:16px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:12px;color:var(--text-muted)}
+#vs{margin:16px 0 0;font-size:12px;color:var(--text-muted)}
+.live-wrap{margin-top:16px;padding:16px;background:var(--bg-alt);border:1px solid var(--border)}
+#liveCv{
+  display:block;max-width:100%;max-height:420px;width:auto;height:auto;
+  margin:0 auto;border:1px solid var(--border);background:#000;
+}
+progress{
+  width:100%;height:8px;margin-top:16px;
+  border:1px solid var(--border);background:var(--bg);accent-color:var(--text);
+}
+progress::-webkit-progress-bar{background:var(--bg)}
+progress::-webkit-progress-value{background:var(--text)}
+progress::-moz-progress-bar{background:var(--text)}
+video,canvas.out-cv,#photoPreview{
+  display:block;max-width:100%;max-height:70vh;width:auto;height:auto;
+  border:1px solid var(--border);background:#000;margin:16px auto 0;
+}
+#dl{
+  display:inline-block;margin-top:16px;padding:8px 16px;
+  border:1px solid var(--text);background:var(--inverse-bg);color:var(--inverse-text);
+  font-size:14px;font-weight:600;text-decoration:none;
+}
+#dl:hover{background:var(--bg);color:var(--text)}
+
+#rankingToast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9999;background:var(--bg-alt);color:var(--text);border:1px solid var(--text);padding:12px 18px;max-width:calc(100% - 32px);width:max-content;font-size:13px;box-shadow:0 4px 18px #0008;pointer-events:none}
+#rankingToast[data-error="true"]{border-color:#f87171;color:#f87171}
+#rankingSaveState:empty{display:none}
+/* ---------- Account & Saved Rankings View ---------- */
+.acc-card{background:var(--bg-alt);border:1px solid var(--border);padding:20px;display:grid;gap:16px}
+.acc-stats-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  gap:12px;margin-bottom:16px;
+}
+.acc-stat-box{
+  background:var(--bg-alt);border:1px solid var(--border);
+  padding:12px 16px;display:grid;gap:4px;
+}
+.acc-stat-val{font-size:24px;font-weight:600;line-height:1.2}
+.acc-dot{display:inline-block;width:8px;height:8px;background:#4ade80;flex-shrink:0}
+.google-btn{
+  width:100%;display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  padding:10px 16px;font-size:14px;font-weight:600;
+}
+.google-btn svg{width:16px;height:16px;display:block;flex-shrink:0}
+.auth-divider{
+  display:flex;align-items:center;gap:12px;
+  font-size:12px;color:var(--text-dim);
+}
+.auth-divider::before,.auth-divider::after{content:"";flex:1;height:1px;background:var(--border)}
+
+.saved-list{display:grid;gap:12px;margin-top:16px}
+.saved-item{
+  background:var(--bg-alt);border:1px solid var(--border);padding:12px;display:grid;gap:12px;
+  animation:uiFadeSlideUp .32s cubic-bezier(.22,1,.36,1) var(--stagger,0ms) both;
+}
+.saved-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.saved-left{display:flex;align-items:center;gap:12px;min-width:200px;flex:1}
+.saved-cover{
+  width:52px;height:52px;background:var(--surface);border:1px solid var(--border);
+  flex-shrink:0;display:flex;align-items:center;justify-content:center;overflow:hidden;
+}
+.saved-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.saved-meta{min-width:0}
+.saved-title{font-size:14px;font-weight:600;line-height:1.3;word-break:break-word}
+.saved-sub{font-size:12px;color:var(--text-muted);margin-top:2px}
+.saved-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.saved-avg{font-size:18px;font-weight:600;padding-right:6px}
+.saved-tracks{
+  border-top:1px solid var(--border);padding-top:10px;
+  display:grid;gap:4px;font-size:12px;
+}
+.saved-track-row{
+  display:grid;grid-template-columns:28px 1fr 48px;gap:8px;
+  padding:3px 0;border-bottom:1px solid #141414;
+}
+.saved-track-row:last-child{border-bottom:0}
+
+#shareRow.hide{display:none!important}
+.hide{display:none!important}
+@media(max-width:560px){
+  h1{font-size:28px}.track-head{display:none}
+  .track{grid-template-columns:24px 1fr 36px 36px 48px}.track button{width:36px}
+  .track .slider-wrap{grid-column:1/-1;order:9;margin-top:2px;gap:10px}
+  .track button.nudge{width:34px;height:32px;font-size:16px}
+  input[type=range]{height:40px}
+  input[type=range]::-webkit-slider-runnable-track{height:6px}
+  input[type=range]::-webkit-slider-thumb{width:10px;height:24px;margin-top:-9px}
+  input[type=range]::-moz-range-track{height:6px}
+  input[type=range]::-moz-range-thumb{width:10px;height:24px}
+}
+</style>
+</head>
+<body>
+
+<div class="nav-backdrop" id="navBackdrop" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="cli-logo" href="#sec-search" data-nav="ranker"><span>album-ranker [exp]</span><span class="cursor" aria-hidden="true"></span></a>
+    <button type="button" class="menu-btn" id="menuToggleBtn" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="primaryNav">
+      <span class="menu-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+    </button>
+    <nav class="navlinks" id="primaryNav" aria-label="Sections">
+      <a href="#sec-search" class="active" data-nav="ranker">search</a><span>|</span>
+      <a href="#album" data-nav="ranker">rate</a><span>|</span>
+      <a href="#sec-audio" data-nav="ranker">audio</a><span>|</span>
+      <a href="#sec-export" data-nav="ranker">export</a><span>|</span>
+      <a href="#account" id="navAccountLink" data-nav="account">account</a><span>|</span>
+      <a href="privacy.html" target="_blank" rel="noopener noreferrer" id="navPrivacyLink">privacy</a><span>|</span>
+      <a class="gh-link" href="https://github.com/ZacharyLDawson/album-ranker" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository" title="GitHub repository">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      </a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- ==================== FRONT PAGE: RANKER VIEW ==================== -->
+  <div id="rankerView">
+    <section class="section" id="sec-search">
+      <h1>album-ranker</h1>
+      <p class="muted" style="margin:0">Search an album, rate every track, attach audio, export video or photo.</p>
+      <div class="man-block" aria-label="Quick usage">
+        <div><span class="k">01</span><span>search album or enter tracks manually</span></div>
+        <div><span class="k">02</span><span>rate each track 0 to 10</span></div>
+        <div><span class="k">03</span><span>select the soundtrack for your ranking</span></div>
+        <div><span class="k">04</span><span>export 16:9, 9:16, or 1:1 video or photo</span></div>
+      </div>
+      <form class="row" id="sf">
+        <input type="text" id="q" placeholder="album or artist" aria-label="Search albums">
+        <button type="submit">search</button>
+      </form>
+      <div id="status" role="status"></div>
+      <h2 id="rh" class="hide"></h2>
+      <div class="results" id="results"></div>
+      <div id="moreWrap" class="more-wrap hide">
+        <button type="button" class="more-btn" id="moreRes"><span>show more</span><span class="dim" id="moreMeta"></span></button>
+      </div>
+      <details id="manual">
+        <summary>enter album manually</summary>
+        <div class="manual-body">
+          <div class="row">
+            <input type="text" id="mt" placeholder="album title">
+            <input type="text" id="ma" placeholder="artist">
+          </div>
+          <textarea id="ml" placeholder="one track title per line"></textarea>
+          <div class="row" style="justify-content:space-between">
+            <div class="file-row">
+              <span class="fs-12 muted">cover:</span>
+              <input type="file" id="mc" accept="image/*" class="sr-only">
+              <button type="button" class="btn-file" onclick="document.getElementById('mc').click()">choose file</button>
+              <span class="fs-12 dim file-name" id="mcName"></span>
+              <img id="mp" class="thumb hide" alt="Cover preview">
+            </div>
+            <button class="sec" id="mgo" type="button">use album</button>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section id="album" class="hide">
+      <div class="section">
+        <div class="deck">
+          <div class="turntable" id="turntable">
+            <div class="sleeve">
+              <div class="sleeve-hit" id="sleeveHit" role="button" tabindex="0" aria-label="Flip album cover">
+                <div class="sleeve-inner" id="sleeveInner">
+                  <div class="sleeve-face sleeve-front">
+                    <img id="cover" alt="Album cover" class="hide">
+                    <div id="coverFallback" class="sleeve-empty">♪</div>
+                    <div class="sleeve-glint" id="sleeveGlintFront"></div>
+                  </div>
+                  <div class="sleeve-face sleeve-back">
+                    <div class="sb-head">
+                      <div class="sb-title-row">
+                        <span class="sb-title" id="sbTitle"></span>
+                        <span class="sb-year" id="sbYear"></span>
+                      </div>
+                      <div class="sb-artist" id="sbArtist"></div>
+                    </div>
+                    <div class="sb-tracks" id="sbTracks"></div>
+                    <div class="sb-foot">
+                      <span class="sb-cat" id="sbCat">0 tracks</span>
+                      <svg class="sb-barcode" viewBox="0 0 64 16" aria-hidden="true">
+                        <rect x="0" y="0" width="2" height="16"/>
+                        <rect x="3" y="0" width="1" height="16"/>
+                        <rect x="6" y="0" width="3" height="16"/>
+                        <rect x="11" y="0" width="1" height="16"/>
+                        <rect x="14" y="0" width="2" height="16"/>
+                        <rect x="18" y="0" width="1" height="16"/>
+                        <rect x="20" y="0" width="2" height="16"/>
+                        <rect x="24" y="0" width="3" height="16"/>
+                        <rect x="29" y="0" width="1" height="16"/>
+                        <rect x="32" y="0" width="2" height="16"/>
+                        <rect x="36" y="0" width="1" height="16"/>
+                        <rect x="38" y="0" width="3" height="16"/>
+                        <rect x="43" y="0" width="1" height="16"/>
+                        <rect x="46" y="0" width="2" height="16"/>
+                        <rect x="50" y="0" width="1" height="16"/>
+                        <rect x="53" y="0" width="3" height="16"/>
+                        <rect x="58" y="0" width="1" height="16"/>
+                        <rect x="61" y="0" width="3" height="16"/>
+                      </svg>
+                    </div>
+                    <div class="sleeve-glint" id="sleeveGlintBack"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="vinyl-wrap" id="vinylWrap" aria-hidden="true">
+              <div class="vinyl-disc" id="vinylDisc">
+                <div class="vinyl-label">
+                  <img id="vinylArt" alt="" class="hide">
+                  <span id="vinylLblTxt" class="vinyl-label-txt">♪</span>
+                </div>
+                <span class="vinyl-spindle"></span>
+              </div>
+            </div>
+            <div class="tonearm-wrap" id="tonearm" role="slider" tabindex="0" aria-label="Drag or tap tonearm needle onto vinyl" aria-valuemin="0" aria-valuemax="40" aria-valuenow="0">
+              <svg viewBox="-14 -6 84 136" aria-hidden="true">
+                <rect class="tonearm-hit" x="-14" y="-6" width="84" height="136"/>
+                <rect x="36" y="0" width="12" height="8" fill="#111" stroke="#fff" stroke-width="1.2"/>
+                <line x1="36" y1="4" x2="48" y2="4" stroke="#8a8a8a" stroke-width="0.9"/>
+                <line x1="42" y1="8" x2="42" y2="14" stroke="#fff" stroke-width="2"/>
+                <circle cx="42" cy="14" r="9" fill="#0a0a0a" stroke="#fff" stroke-width="1.2"/>
+                <line x1="48" y1="14" x2="53" y2="17" stroke="#8a8a8a" stroke-width="1.4" stroke-linecap="square"/>
+                <circle cx="53.5" cy="17.5" r="1.4" fill="#fff"/>
+                <rect x="36.5" y="10" width="11" height="8" fill="#111" stroke="#fff" stroke-width="1.1"/>
+                <circle cx="42" cy="14" r="2.2" fill="#fff"/>
+                <path d="M42 22 L42 62 C42 74 38 82 37.5 93" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="butt"/>
+                <path d="M42 22 L42 62 C42 74 38 82 37.5 93" fill="none" stroke="#181818" stroke-width="1" stroke-linecap="butt"/>
+                <rect x="34.5" y="92" width="6" height="4" fill="#fff" stroke="#000" stroke-width="0.8"/>
+                <polygon points="34.5,96 40.5,96 38.5,112 31.5,111" fill="#111" stroke="#fff" stroke-width="1.3"/>
+                <line x1="35.5" y1="100" x2="38.5" y2="100.5" stroke="#8a8a8a" stroke-width="1"/>
+                <line x1="35.5" y1="104" x2="38" y2="104.5" stroke="#8a8a8a" stroke-width="1"/>
+                <path d="M32.5 107 L26 105 L25 102" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="square"/>
+                <polygon points="32,111 38,112 37,116 31.5,115" fill="#fff"/>
+                <line x1="34.5" y1="115.5" x2="33.5" y2="119.5" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>
+                <circle cx="33.5" cy="119.5" r="1.2" fill="#fff"/>
+              </svg>
+            </div>
+          </div>
+          <div class="deck-meta">
+            <h2 class="album-title" id="at"></h2>
+            <div class="album-artist" id="aa"></div>
+            <div class="avg-row"><span class="fs-12 muted">average score</span><p id="avg"></p></div>
+            <div class="file-row" style="margin-top:8px">
+              <span class="fs-12 muted">replace cover:</span>
+              <input type="file" id="cf" accept="image/*" class="sr-only">
+              <button type="button" class="btn-file" onclick="document.getElementById('cf').click()">choose file</button>
+              <button type="button" class="btn-file sec hide" id="cfReset">use original</button>
+              <span class="fs-12 dim file-name" id="cfName"></span>
+            </div>
+            <div id="cn"></div>
+          </div>
+        </div>
+
+        <div class="vinyl-readout">
+          <span id="vinylStateText"><b>[idle]</b> drag needle onto vinyl or press ▶</span>
+          <div class="scale-controls">
+            <div class="scale-bar"><span class="fs-12 muted">sort:</span><button type="button" class="scale-btn on" id="sortTracklist">tracklist</button><button type="button" class="scale-btn" id="sortScore">score</button></div>
+            <div class="scale-bar"><span class="fs-12 muted">scale:</span><button type="button" class="scale-btn on" id="scale10">0–10</button><button type="button" class="scale-btn" id="scale5">0–5</button></div>
+            <div class="scale-bar"><span class="fs-12 muted">step:</span><button type="button" class="scale-btn" id="step05">0.5</button><button type="button" class="scale-btn on" id="step01">0.1</button></div>
+          </div>
+        </div>
+
+        <div class="track-head" aria-hidden="true">
+          <span style="text-align:right">#</span><span>track</span><span style="text-align:center">♫</span><span style="text-align:center">▶</span><span id="scaleHead">0–10</span><span style="text-align:right">score</span>
+        </div>
+        <div id="tracks"></div>
+      </div>
+
+      <div class="section" id="sec-audio">
+        <h2>soundtrack</h2>
+        <div class="panel">
+          <div class="row">
+            <select id="asrc" aria-label="Soundtrack source" style="flex:1;min-width:200px">
+              <option value="none">no music</option>
+              <option value="preview">preview of ♫ track (loops)</option>
+              <option value="file">local audio file</option>
+            </select>
+            <div id="afileWrap" class="file-row hide">
+              <input type="file" id="afile" accept="audio/*" class="sr-only">
+              <button type="button" class="btn-file" onclick="document.getElementById('afile').click()">choose file</button>
+              <span class="fs-12 dim file-name" id="afileName"></span>
+            </div>
+          </div>
+
+          <div id="scrubberBox" class="scrubber-box hide">
+            <div class="scrubber-head">
+              <div class="row">
+                <button type="button" class="btn-file sec" id="auditionBtn">▶ play</button>
+                <span class="fs-12 muted" id="auditionTime">0:00 – 0:20 (20.0s)</span>
+              </div>
+              <div class="scrubber-bounds">
+                <label>start <input type="number" id="astart" value="0" min="0" step="0.1">s</label>
+                <label>end <input type="number" id="aend" value="20" min="0" step="0.1">s</label>
+              </div>
+            </div>
+            <canvas id="audioWave" width="700" height="72"></canvas>
+            <span class="fs-12 dim">drag edges to set start &amp; end · drag fade boxes or lines to adjust fades · click or drag the playhead to seek</span>
+          </div>
+
+          <div class="fade-opts" id="fadeOpts">
+            <label class="fade-opt"><input type="checkbox" id="fadeInOn" checked> fade in <input type="number" id="fadeIn" value="0.5" min="0" max="30" step="0.1" aria-label="Fade in duration in seconds"> sec</label>
+            <label class="fade-opt"><input type="checkbox" id="fadeOutOn" checked> fade out <input type="number" id="fadeOut" value="1.5" min="0" max="30" step="0.1" aria-label="Fade out duration in seconds"> sec</label>
+          </div>
+          <p id="ainfo"></p>
+        </div>
+      </div>
+
+      <div class="section" id="sec-export">
+        <h2>export</h2>
+        <div class="export-controls">
+          <div class="row" style="gap:16px">
+            <div class="field" style="flex:1;min-width:180px">
+              <label for="aspect">format</label>
+              <select id="aspect" aria-label="Export format">
+                <option value="landscape">16:9</option>
+                <option value="portrait">9:16 (tiktok)</option>
+                <option value="square">1:1 square</option>
+              </select>
+            </div>
+            <div class="field" style="flex:1;min-width:180px">
+              <label for="resolution">resolution</label>
+              <select id="resolution" aria-label="Export resolution">
+                <option value="720p">720p - 1280 × 720</option>
+                <option value="1080p" selected>1080p - 1920 × 1080</option>
+                <option value="1440p">1440p - 2560 × 1440</option>
+                <option value="2160p">2160p - 3840 × 2160</option>
+              </select>
+            </div>
+            <div class="field" style="flex:1;min-width:180px">
+              <label for="bgStyle">background</label>
+              <div class="row" style="gap:8px;flex-wrap:nowrap">
+                <select id="bgStyle" aria-label="Background style" style="flex:1;min-width:0">
+                  <option value="blur" selected>blurred album cover</option>
+                  <option value="black">pure black</option>
+                  <option value="light">light</option>
+                  <option value="paper">paper</option>
+                  <option value="custom">custom color</option>
+                </select>
+                <input type="color" id="bgCustom" value="#121a24" class="hide" aria-label="Custom background color">
+              </div>
+            </div>
+            <div class="field">
+              <label for="duration">video (sec)</label>
+              <input type="number" id="duration" value="20" min="8" max="180" step="0.1" style="width:88px">
+            </div>
+          </div>
+          <label class="fade-opt"><input type="checkbox" id="vinylOpt" checked> include spinning vinyl</label>
+          <div class="row">
+            <button id="go">make ranking video</button>
+            <button id="goPhoto" type="button">make ranking photo</button>
+            <button id="saveRankingBtn" type="button" class="sec">save ranking</button>
+          </div>
+          <label class="fade-opt"><input type="checkbox" id="saveOnExport" checked> save ranking when exporting</label>
+          <p id="rankingSaveState" class="fs-12 muted" role="status" style="margin:0"></p>
+        </div>
+
+        <div class="live-wrap" id="liveWrap">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px">
+            <span class="fs-12 muted">live preview [final frame]</span>
+            <span class="fs-12 dim" id="liveDim">1920 × 1080</span>
+          </div>
+          <canvas id="liveCv" width="1920" height="1080"></canvas>
+        </div>
+
+        <progress id="pg" class="hide" max="1" value="0"></progress>
+        <p id="vs"></p>
+        <canvas id="cv" class="out-cv hide" width="1920" height="1080"></canvas>
+        <img id="photoPreview" class="hide" alt="Ranking photo preview">
+        <video id="vid" controls class="hide"></video>
+        <div><a id="dl" class="hide">download</a></div>
+        <div id="shareRow" class="hide" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px">
+          <button id="shareBtn" type="button">copy share link</button>
+          <span id="shareMsg" role="status" style="font-size:12px;color:var(--text-dim);word-break:break-all"></span>
+        </div>
+
+        <div id="savePromptBanner" class="save-prompt hide" role="region" aria-label="Save your rankings">
+          <div class="save-prompt-txt"><b>save your rankings</b> — create a free account to keep all your album scores and sync them across devices.</div>
+          <div class="save-prompt-actions">
+            <button type="button" class="btn-file sec" id="promptCreateAccBtn">create account</button>
+            <button type="button" class="icon-close" id="promptDismissBtn" aria-label="Dismiss">×</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== ACCOUNT & SAVED RANKINGS VIEW ==================== -->
+  <div id="accountView" class="hide">
+    <section class="section">
+      <div class="row" style="justify-content:space-between;margin-bottom:16px">
+        <div>
+          <h1 style="margin:0 0 6px">account</h1>
+          <p class="muted" style="margin:0">Save your album rankings and access them across your devices.</p>
+        </div>
+        <button type="button" class="sec" id="backToRankerBtn">← back to ranker</button>
+      </div>
+
+      <div class="acc-stats-grid" aria-label="Account summary">
+        <div class="acc-stat-box">
+          <span class="fs-12 muted">saved albums</span>
+          <span class="acc-stat-val" id="statAlbumCount">0</span>
+        </div>
+        <div class="acc-stat-box">
+          <span class="fs-12 muted">tracks rated</span>
+          <span class="acc-stat-val" id="statTrackCount">0</span>
+        </div>
+        <div class="acc-stat-box">
+          <span class="fs-12 muted">overall average</span>
+          <span class="acc-stat-val" id="statAvgScore">0.00</span>
+        </div>
+      </div>
+
+      <div class="acc-card" id="accAuthCard">
+        <div id="accSignedInBox" class="hide" style="display:grid;gap:8px">
+          <div class="row" style="justify-content:space-between">
+            <div class="row" style="gap:10px">
+              <span class="acc-dot" aria-hidden="true"></span>
+              <span id="accIdentity" style="font-weight:600"></span>
+            </div>
+            <button type="button" class="btn-file sec" id="accSignOutBtn">sign out</button>
+          </div>
+          <p class="fs-12 muted" style="margin:0">Signed in. Every album you rate is saved to your account when exported.</p>
+        </div>
+
+        <div id="accLoginBox" style="display:grid;gap:14px">
+          <p class="fs-12 muted" style="margin:0">Sign in to save all your rankings and keep them synced across devices.</p>
+
+          <button type="button" class="google-btn" id="googleSignInBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.35 11.1H12v2.98h5.35c-.23 1.48-1.74 4.34-5.35 4.34-3.22 0-5.85-2.67-5.85-5.95s2.63-5.95 5.85-5.95c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 3.97 14.55 3 12 3 7.03 3 3 7.03 3 12s4.03 9 9 9c5.2 0 8.65-3.65 8.65-8.8 0-.59-.06-1.04-.15-1.1Z"/></svg>
+            <span>continue with google</span>
+          </button>
+
+          <div class="auth-divider">or with email</div>
+
+          <form id="emailAuthForm" style="display:grid;gap:10px">
+            <div class="row">
+              <input type="email" id="authEmail" placeholder="email address" required aria-label="Email address">
+              <input type="password" id="authPassword" placeholder="password (min 8 chars)" required aria-label="Password">
+            </div>
+            <div class="row">
+              <button type="submit" id="emailSignInBtn">sign in</button>
+              <button type="button" class="sec" id="emailSignUpBtn">create account</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="accStatus" class="msg-box hide" role="status"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="row" style="justify-content:space-between;margin-bottom:16px">
+        <h2 style="margin:0">saved rankings <span class="muted fs-12" id="savedCountLabel">(0)</span></h2>
+        <div class="row">
+          <input type="text" id="savedFilter" placeholder="search albums..." autocomplete="off" enterkeyhint="search" style="min-width:160px;padding:6px 10px;font-size:12px" aria-label="Search saved rankings">
+          <select id="savedSort" style="padding:6px 10px;font-size:12px" aria-label="Sort saved rankings">
+            <option value="score" selected>highest score</option>
+            <option value="recent">most recent</option>
+            <option value="title">title a–z</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="savedEmpty" class="man-block hide">
+        <div><span class="k">--</span><span id="savedEmptyMsg">no saved rankings yet. search, rate, and save or export an album.</span></div>
+      </div>
+      <div class="saved-list" id="savedList"></div>
+    </section>
+  </div>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+const DEFAULT_SUPABASE_URL='https://bdthokuoueyjekhkcgii.supabase.co', DEFAULT_SUPABASE_KEY='sb_publishable_lZLlBUt2jmMsqiQnFiRwlQ_iSkeVuGT';
+/* Share links: paste the URL of your deployed share worker here (see SHARE_SETUP.md), e.g. 'https://album-ranker-share.yourname.workers.dev'.
+   SHARE_TOKEN is only needed if you set UPLOAD_TOKEN on the worker. */
+const SHARE_ENDPOINT='https://album-ranker-share.matte96.workers.dev', SHARE_TOKEN='';
+const $=s=>document.querySelector(s);
+let album={title:'',artist:'',year:'',artUrls:[],img:null}, tracks=[], selected=null, lastPreviewIdx=null, loadId=0, searchId=0, manualUrl='', coverObjUrl='', origCover=null, lastVidUrl='', lastPhotoUrl='', scaleMax=10, ratingStep=0.1, trackSortMode='tracklist';
+let allResults=[], shownCount=0, hasExported=false, ratingsDirty=false, savePromptDismissed=false;
+const INIT_RESULTS=10, MORE_STEP=15;
+const isMobile=/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&window.innerWidth<1024);
+
+/* ---------- Calibrated Tonearm Angles (deg) ---------- */
+const ARM_PARK=0, ARM_START=8, ARM_REST=14, ARM_END=36, ARM_MAX=40;
+let armAngle=ARM_PARK, isDraggingArm=false, armRaf=null;
+
+function status(t,err){const s=$('#status');s.textContent=t;s.className=err?'err':''}
+function accStatus(t,err){const s=$('#accStatus');if(!s)return;if(!t){s.textContent='';s.className='msg-box hide';return}s.textContent=t;s.className=err?'msg-box err':'msg-box'}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
+function roundStep(v,step,max){return Number(clamp(Math.round(v/step)*step,0,max).toFixed(1))}
+function fmtTime(sec){const s=Math.max(0,sec||0);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}
+function fmtDate(ts){if(!ts)return '';const d=new Date(ts);return isNaN(d)?'':d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}
+function norm(s){return String(s||'').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+
+/* ---------- Mobile 3-Line Navigation Drawer Controls ---------- */
+function setMobileMenuOpen(open){
+  const nav=$('#primaryNav'),btn=$('#menuToggleBtn'),bd=$('#navBackdrop');
+  if(!nav||!btn||!bd)return;
+  nav.classList.toggle('open',!!open);
+  bd.classList.toggle('open',!!open);
+  btn.setAttribute('aria-expanded',open?'true':'false');
+  document.body.style.overflow=open?'hidden':'';
+}
+$('#menuToggleBtn').addEventListener('click',()=>{
+  const isOpen=$('#primaryNav').classList.contains('open');
+  setMobileMenuOpen(!isOpen);
+});
+$('#navBackdrop').addEventListener('click',()=>setMobileMenuOpen(false));
+window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&$('#primaryNav').classList.contains('open'))setMobileMenuOpen(false);
+});
+window.addEventListener('resize',()=>{
+  if(window.innerWidth>640&&$('#primaryNav').classList.contains('open'))setMobileMenuOpen(false);
+});
+
+/* ---------- Safe URL Hash & View Navigation (Always Keeps Header Visible) ---------- */
+function safeSetHash(hash){
+  try{
+    const base=location.href.split('#')[0];
+    history.replaceState(null,'',hash?base+hash:base);
+  }catch(e){
+    try{location.hash=hash}catch(_){}
+  }
+}
+
+let currentView='ranker';
+function resetViewportTop(){
+  window.scrollTo({top:0,left:0,behavior:'auto'});
+  document.documentElement.scrollTop=0;
+  document.body.scrollTop=0;
+}
+
+let lockedNavHref=null, lockedNavTimer=null;
+function applyNavHighlight(href){
+  document.querySelectorAll('.navlinks a[data-nav]').forEach(a=>{
+    a.classList.toggle('active',a.getAttribute('href')===href);
+  });
+}
+function lockActiveNav(href,ms=750){
+  lockedNavHref=href;
+  applyNavHighlight(href);
+  clearTimeout(lockedNavTimer);
+  lockedNavTimer=setTimeout(()=>{lockedNavHref=null;updateActiveSectionNav()},ms);
+}
+function releaseNavLock(){
+  if(!lockedNavHref)return;
+  lockedNavHref=null;
+  clearTimeout(lockedNavTimer);
+  lockedNavTimer=null;
+  updateActiveSectionNav();
+}
+window.addEventListener('wheel',releaseNavLock,{passive:true});
+window.addEventListener('touchstart',releaseNavLock,{passive:true});
+
+function updateActiveSectionNav(){
+  if(currentView==='account'){
+    applyNavHighlight('#account');
+    return;
+  }
+  if(lockedNavHref){
+    applyNavHighlight(lockedNavHref);
+    return;
+  }
+  const albumSec=$('#album');
+  const hasAlbum=albumSec&&!albumSec.classList.contains('hide')&&tracks.length>0;
+  if(!hasAlbum){
+    applyNavHighlight('#sec-search');
+    return;
+  }
+  const atBottom=(window.innerHeight+window.scrollY)>=(document.documentElement.scrollHeight-20);
+  if(atBottom){
+    applyNavHighlight('#sec-export');
+    return;
+  }
+  const headerH=document.querySelector('.topbar')?.offsetHeight||0;
+  const refY=headerH+Math.min(160,window.innerHeight*0.28);
+  let activeHref='#sec-search';
+  for(const id of ['#sec-search','#album','#sec-audio','#sec-export']){
+    const el=$(id);
+    if(el&&el.getBoundingClientRect().top<=refY)activeHref=id;
+  }
+  applyNavHighlight(activeHref);
+}
+
+let navScrollRaf=null;
+window.addEventListener('scroll',()=>{
+  if(navScrollRaf)return;
+  navScrollRaf=requestAnimationFrame(()=>{
+    navScrollRaf=null;
+    updateActiveSectionNav();
+  });
+},{passive:true});
+window.addEventListener('resize',updateActiveSectionNav,{passive:true});
+
+function showView(view,opts={}){
+  const isAcc=view==='account';
+  const changed=currentView!==view;
+  currentView=view;
+
+  const rView=$('#rankerView');
+  const aView=$('#accountView');
+  rView.classList.remove('view-enter-left','view-enter-right');
+  aView.classList.remove('view-enter-left','view-enter-right');
+
+  rView.classList.toggle('hide',isAcc);
+  aView.classList.toggle('hide',!isAcc);
+
+  if(changed){
+    const targetEl=isAcc?aView:rView;
+    void targetEl.offsetWidth;
+    targetEl.classList.add(isAcc?'view-enter-right':'view-enter-left');
+  }
+
+  if(!opts.skipTop)resetViewportTop();
+  if(isAcc){
+    releaseNavLock();
+    applyNavHighlight('#account');
+    renderAccountView({animateStats:changed});
+  }else if(!opts.skipNavSync){
+    updateActiveSectionNav();
+  }
+}
+
+$('#navPrivacyLink').addEventListener('click',()=>setMobileMenuOpen(false));
+
+document.querySelectorAll('.navlinks a[data-nav]').forEach(link=>{
+  link.addEventListener('click',e=>{
+    e.preventDefault();
+    setMobileMenuOpen(false);
+    const targetView=link.dataset.nav;
+    const href=link.getAttribute('href')||'#sec-search';
+    if(targetView==='account'){
+      safeSetHash('#account');
+      showView('account');
+    }else{
+      safeSetHash('');
+      const hasSectionTarget=href!=='#sec-search';
+      const albumOpen=!$('#album').classList.contains('hide')&&tracks.length>0;
+      showView('ranker',{skipTop:hasSectionTarget,skipNavSync:true});
+      if(hasSectionTarget&&albumOpen){
+        const sec=$(href);
+        if(sec){
+          lockActiveNav(href);
+          const headerH=document.querySelector('.topbar')?.offsetHeight||0;
+          const top=sec.getBoundingClientRect().top+window.scrollY-headerH;
+          window.scrollTo({top:Math.max(0,top),behavior:'smooth'});
+        }else{
+          lockActiveNav('#sec-search');
+          resetViewportTop();
+        }
+      }else{
+        lockActiveNav('#sec-search');
+        if(hasSectionTarget){
+          resetViewportTop();
+        }else{
+          window.scrollTo({top:0,behavior:'smooth'});
+        }
+      }
+    }
+  });
+});
+
+/* Clicking logo refreshes to blank/no search if no album is selected; otherwise scrolls to top of main page */
+document.querySelector('.cli-logo').addEventListener('click',e=>{
+  e.preventDefault();
+  setMobileMenuOpen(false);
+  const hasAlbumSelected=tracks.length>0&&!$('#album').classList.contains('hide');
+  if(!hasAlbumSelected){
+    safeSetHash('');
+    location.reload();
+    return;
+  }
+  safeSetHash('');
+  showView('ranker',{skipTop:true,skipNavSync:true});
+  lockActiveNav('#sec-search');
+  window.scrollTo({top:0,behavior:'smooth'});
+});
+
+$('#backToRankerBtn').addEventListener('click',()=>{
+  safeSetHash('');
+  showView('ranker');
+});
+
+window.addEventListener('hashchange',()=>{
+  showView(location.hash==='#account'?'account':'ranker');
+});
+
+/* ---------- Account & Sync Storage Helpers ---------- */
+const STORAGE_SESSION='albumRanker_v1_session';
+function readStorage(k,f){try{const r=localStorage.getItem(k);return r?JSON.parse(r):f}catch(e){return f}}
+function writeStorage(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function getCloudBackend(){
+  return{
+    url:(DEFAULT_SUPABASE_URL||'').trim().replace(/\/$/,''),
+    key:(DEFAULT_SUPABASE_KEY||'').trim()
+  };
+}
+const authClient=window.supabase?.createClient(DEFAULT_SUPABASE_URL,DEFAULT_SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const AUTH_REDIRECT='https://zacharyldawson.github.io/album-ranker/experimental.html';
+let cloudSession=null;
+function getSession(){return cloudSession?.user?.id?{mode:'cloud',id:cloudSession.user.id,email:cloudSession.user.email,token:cloudSession.access_token}:null}
+localStorage.removeItem(STORAGE_SESSION);
+async function cloudReady(){if(!authClient)throw new Error('Authentication service could not load. Refresh and try again.');const {data,error}=await authClient.auth.getSession();if(error)throw error;cloudSession=data.session;return getSession()}
+function syncError(e){accStatus('Cloud sync failed: '+e.message,true);console.warn('Ranking sync failed',e)}
+function getHistKey(uid){return 'albumRanker_v1_hist_'+(uid||'guest')}
+function makeAlbumKey(t,a){return norm(t)+'|'+norm(a)}
+
+function updateSavePrompt(){
+  const banner=$('#savePromptBanner');if(!banner)return;
+  const shouldShow=!getSession()&&!savePromptDismissed&&hasExported&&$('#saveOnExport').checked&&tracks.length>0;
+  banner.classList.toggle('hide',!shouldShow);
+}
+
+$('#promptCreateAccBtn').addEventListener('click',()=>{
+  safeSetHash('#account');
+  showView('account');
+});
+$('#promptDismissBtn').addEventListener('click',()=>{
+  savePromptDismissed=true;
+  updateSavePrompt();
+});
+
+function snapshotAlbum(){
+  const remoteArts=(album.artUrls||[]).filter(u=>u&&!u.startsWith('blob:'));
+  return{
+    albumKey:makeAlbumKey(album.title,album.artist),
+    title:album.title,
+    artist:album.artist,
+    year:album.year||'',
+    releaseDate:album.releaseDate||'',
+    artUrls:remoteArts,
+    scaleMax,
+    ratingStep,
+    selected,
+    aspect:$('#aspect').value,
+    res:$('#resolution').value,
+    bgStyle:$('#bgStyle').value,
+    bgCustom:$('#bgCustom').value,
+    vinylOpt:$('#vinylOpt').checked,
+    duration:+$('#duration').value||20,
+    tracks:tracks.map(t=>({name:t.name,preview:t.preview||'',rating:t.rating})),
+    updatedAt:Date.now()
+  };
+}
+
+let saveTimer=null,toastTimer=null,saveQueue=Promise.resolve(),saveGeneration=0;
+let autoSaveActive=false;
+function rankingNotice(message,error=false){
+  const toast=$('#rankingToast');if(!toast)return;
+  toast.textContent=message;toast.dataset.error=String(error);toast.classList.remove('hide');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.add('hide'),error?6500:3500);
+}
+function saveState(message){$('#rankingSaveState').textContent=message}
+function scheduleSave(force=false){
+  if(!tracks.length||(!force&&(!autoSaveActive||!$('#saveOnExport').checked)))return;
+  clearTimeout(saveTimer);
+  const sess=getSession(),snap=snapshotAlbum(),generation=++saveGeneration;
+  const visible=()=>generation===saveGeneration&&getSession()?.id===sess?.id&&makeAlbumKey(album.title,album.artist)===snap.albumKey;
+  saveState('saving ranking...');
+  const run=()=>{
+    saveQueue=saveQueue.catch(()=>{}).then(async()=>{
+      if(getSession()?.id!==sess?.id)return;
+      if(!force&&(!autoSaveActive||!$('#saveOnExport').checked||generation!==saveGeneration))return;
+      const hKey=getHistKey(sess?.id),hist=readStorage(hKey,[]);
+      const filtered=hist.filter(h=>makeAlbumKey(h.title,h.artist)!==snap.albumKey);filtered.unshift(snap);
+      let localSaved=false;
+      try{localStorage.setItem(hKey,JSON.stringify(filtered.slice(0,60)));localSaved=true}catch(e){}
+      try{
+        if(sess)await pushAllRankings([snap],sess.id);
+        else if(!localSaved)throw new Error('Browser storage unavailable');
+        const msg=sess?'ranking saved to account':'ranking saved on this device';
+        if(visible())saveState(msg);
+        if(force&&visible())rankingNotice(msg);
+      }catch(e){
+        if(sess)syncError(e);
+        const msg=localSaved?'saved locally; cloud sync failed':'ranking could not be saved';
+        if(visible()){saveState(msg);rankingNotice(msg,true)}
+      }
+    });
+    return saveQueue;
+  };
+  if(force)return run();
+  saveTimer=setTimeout(run,180);
+}
+$('#saveOnExport').checked=readStorage('albumRanker_experimental_saveOnExport',true)!==false;
+$('#saveOnExport').addEventListener('change',()=>{
+  writeStorage('albumRanker_experimental_saveOnExport',$('#saveOnExport').checked);
+  if(!$('#saveOnExport').checked){clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;saveState('automatic saving off')}
+  else saveState('will save on next export');
+  updateSavePrompt();
+});
+$('#saveRankingBtn').onclick=()=>{if(tracks.length)scheduleSave(true)};
+
+async function loadFromSnapshot(snap){
+  if(!snap||!Array.isArray(snap.tracks)||!snap.tracks.length)return;
+  const my=++loadId;
+  scaleMax=snap.scaleMax===5?5:10;
+  ratingStep=snap.ratingStep===0.5?0.5:0.1;
+  $('#scale10').classList.toggle('on',scaleMax===10);
+  $('#scale5').classList.toggle('on',scaleMax===5);
+  $('#step05').classList.toggle('on',ratingStep===0.5);
+  $('#step01').classList.toggle('on',ratingStep===0.1);
+  $('#scaleHead').textContent=`0–${scaleMax}`;
+  if(snap.aspect&&['landscape','portrait','square'].includes(snap.aspect))$('#aspect').value=snap.aspect;
+  if(snap.res&&['720p','1080p','1440p','2160p','4k'].includes(snap.res))$('#resolution').value=snap.res==='2160p'?'2160p':snap.res;
+  if(snap.bgStyle&&['black','blur','light','paper','custom'].includes(snap.bgStyle))$('#bgStyle').value=snap.bgStyle;
+  if(snap.bgCustom)$('#bgCustom').value=snap.bgCustom;
+  if(typeof snap.vinylOpt==='boolean')$('#vinylOpt').checked=snap.vinylOpt;
+  if(snap.duration)$('#duration').value=snap.duration;
+  syncExportUI();
+  await setAlbum(
+    snap.title||'Untitled album',
+    snap.artist||'',
+    snap.year||'',
+    snap.artUrls||[],
+    snap.tracks.map(t=>({name:t.name,preview:t.preview||'',rating:roundStep(Number(t.rating)||0,ratingStep,scaleMax)})),
+    my,
+    {preserveRatings:true,releaseDate:snap.releaseDate||'',selectedIdx:typeof snap.selected==='number'?snap.selected:null}
+  );
+}
+
+/* ---------- Waveform Scrubber & Audition ---------- */
+let localAudioBuf=null, scrubberBuf=null, scrubberPeaks=null, scrubberKey='', clipStart=0, clipEnd=20;
+let auditionCtx=null, auditionSrc=null, auditionGain=null, auditionPlaying=false, auditionStartOff=0, auditionStartTime=0, auditionRaf=null;
+let scrubThrottleTimer=null, scrubLastPlayMs=0, scrubSettleTimer=null;
+let fadeInHitRect=null, fadeOutHitRect=null, playhead=0, seekDragging=false, auditionEnd=0;
+
+function stopAudition(){
+  clearTimeout(scrubThrottleTimer);scrubThrottleTimer=null;
+  clearTimeout(scrubSettleTimer);scrubSettleTimer=null;
+  if(auditionSrc){
+    const s=auditionSrc,g=auditionGain;
+    auditionSrc=null;auditionGain=null;
+    try{
+      if(g&&auditionCtx){
+        const now=auditionCtx.currentTime;
+        g.gain.cancelScheduledValues(now);g.gain.setValueAtTime(g.gain.value,now);
+        g.gain.linearRampToValueAtTime(0,now+0.015);s.stop(now+0.018);
+      }else s.stop();
+    }catch(e){}
+  }
+  if(auditionRaf){cancelAnimationFrame(auditionRaf);auditionRaf=null}
+  auditionPlaying=false;
+  const btn=$('#auditionBtn');if(btn)btn.textContent='▶ play';
+  drawWaveform();
+}
+
+/* ---------- Preview Audio Engine ---------- */
+// Bounded LRU cache: decoded PCM is much larger than compressed previews.
+class PreviewCache extends Map {
+  get(key){const value=super.get(key);if(value!==undefined){super.delete(key);super.set(key,value)}return value}
+  set(key,value){super.delete(key);super.set(key,value);let bytes=0;for(const b of this.values())bytes+=b.length*b.numberOfChannels*4;
+    while(this.size>1&&(this.size>8||bytes>48*1024*1024)){const k=this.keys().next().value,b=super.get(k);bytes-=b.length*b.numberOfChannels*4;super.delete(k)}return this}
+}
+const previewCache=new PreviewCache();
+let fxCtx=null, previewToken=0;
+function ensureFxAudio(){
+  if(!fxCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;fxCtx=new AC()}
+  if(fxCtx.state==='suspended')fxCtx.resume().catch(()=>{});
+  return fxCtx;
+}
+
+const player={
+  mode:'none',html:null,buf:null,srcNode:null,gainNode:null,playing:false,idx:null,offset:0,startCtxTime:0,duration:30,
+  stopAll(){
+    previewToken++;
+    if(this.html){try{this.html.pause()}catch(e){}this.html=null}
+    if(this.srcNode){try{this.srcNode.onended=null;this.srcNode.stop()}catch(e){}this.srcNode=null}
+    if(this.gainNode){try{this.gainNode.disconnect()}catch(e){}this.gainNode=null}
+    this.buf=null;this.playing=false;this.offset=0;
+  },
+  getTime(){
+    if(this.mode==='webaudio'&&this.buf)return this.playing&&fxCtx?clamp(this.offset+(fxCtx.currentTime-this.startCtxTime),0,this.duration):clamp(this.offset,0,this.duration);
+    return this.html?(this.html.currentTime||0):0;
+  },
+  _startWebAudioAt(sec){
+    if(!fxCtx||!this.buf)return;
+    if(this.srcNode){try{this.srcNode.onended=null;this.srcNode.stop()}catch(e){}}
+    const src=fxCtx.createBufferSource();src.buffer=this.buf;
+    const g=fxCtx.createGain();g.gain.value=1;
+    src.connect(g);g.connect(fxCtx.destination);
+    const tok=previewToken;
+    src.onended=()=>{if(tok!==previewToken||!this.playing)return;this.playing=false;this.offset=this.duration;onPreviewEnded()};
+    this.srcNode=src;this.gainNode=g;this.offset=sec;this.startCtxTime=fxCtx.currentTime;src.start(0,sec);
+  },
+  start(idx){
+    const t=tracks[idx];if(!t||!t.preview)return;
+    stopAudition();ensureFxAudio();
+    if(this.idx===idx&&!this.playing){this.resume();return}
+    this.stopAll();
+    const tok=++previewToken;this.idx=idx;lastPreviewIdx=idx;this.playing=true;this.offset=0;
+    if(previewCache.has(t.preview)&&fxCtx){
+      this.mode='webaudio';this.buf=previewCache.get(t.preview);this.duration=this.buf.duration||30;this._startWebAudioAt(0);ensureTick();return;
+    }
+    this.mode='html';const a=new Audio(t.preview);this.html=a;
+    a.onloadedmetadata=()=>{if(tok===previewToken)this.duration=a.duration||30};
+    a.onended=()=>{if(tok===previewToken){this.playing=false;this.offset=this.duration;onPreviewEnded()}};
+    a.play().then(()=>{if(tok===previewToken)ensureTick()}).catch(()=>{if(tok===previewToken){this.playing=false;updatePlayButtons();setVinylSpinning(false)}});
+    if(fxCtx){
+      fetch(t.preview).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(ab=>fxCtx.decodeAudioData(ab)).then(buf=>{
+        previewCache.set(t.preview,buf);
+        if(tok!==previewToken||!this.playing||this.mode!=='html')return;
+        const pos=a.currentTime||0;a.pause();this.html=null;this.mode='webaudio';this.buf=buf;this.duration=buf.duration||30;
+        this._startWebAudioAt(clamp(pos,0,Math.max(0.1,this.duration-0.1)));
+      }).catch(()=>{});
+    }
+  },
+  pause(){
+    if(!this.playing)return;
+    this.offset=this.getTime();this.playing=false;
+    if(this.mode==='webaudio'){if(this.srcNode){try{this.srcNode.onended=null;this.srcNode.stop()}catch(e){}this.srcNode=null}}
+    else if(this.html)this.html.pause();
+  },
+  resume(){
+    if(this.idx===null)return;
+    stopAudition();ensureFxAudio();
+    if(this.offset>=this.duration-0.1)this.offset=0;
+    this.playing=true;
+    if(this.mode==='webaudio'&&this.buf){this._startWebAudioAt(this.offset);ensureTick()}
+    else if(this.html){try{this.html.currentTime=this.offset}catch(e){}this.html.play().then(()=>ensureTick()).catch(()=>{this.playing=false;updatePlayButtons();setVinylSpinning(false)})}
+  }
+};
+
+function setArmAngle(deg){
+  armAngle=clamp(deg,ARM_PARK,ARM_MAX);
+  const arm=$('#tonearm');if(!arm)return;
+  arm.style.transform=`rotate(${armAngle.toFixed(2)}deg)`;
+  arm.setAttribute('aria-valuenow',Math.round(armAngle));
+}
+function setVinylSpinning(active,trackName,isPaused){
+  const disc=$('#vinylDisc'),txt=$('#vinylStateText');if(!disc)return;
+  disc.classList.toggle('spinning',!!active);
+  if(active)txt.innerHTML=`<b>[playing]</b> ${esc(trackName||'preview')}`;
+  else if(isPaused&&trackName)txt.innerHTML=`<b>[paused]</b> ${esc(trackName)}`;
+  else txt.innerHTML='<b>[idle]</b> drag needle onto vinyl or press ▶';
+}
+function onPreviewEnded(){
+  updatePlayButtons();setVinylSpinning(false,tracks[lastPreviewIdx]?.name,true);
+  if(!isDraggingArm)setArmAngle(ARM_PARK);
+}
+function tickArm(){
+  if(player.playing&&!isDraggingArm&&armAngle>=ARM_START){
+    const dur=player.duration||30;
+    const prog=clamp(player.getTime()/dur,0,1);
+    setArmAngle(ARM_REST+prog*(ARM_END-ARM_REST));
+  }
+  if(player.playing){
+    armRaf=requestAnimationFrame(tickArm);
+  }else{
+    armRaf=null;
+  }
+}
+function ensureTick(){if(!armRaf)armRaf=requestAnimationFrame(tickArm)}
+
+/* ---------- Calibrated Draggable & Tap-to-Cue Tonearm ---------- */
+(function initTonearmDrag(){
+  const arm=$('#tonearm');
+  const tt=$('#turntable');
+  let grabOffset=0, downX=0, downY=0, moved=false;
+
+  function rawPointerAngle(x,y){
+    const r=tt.getBoundingClientRect();
+    const scale=r.width/Math.max(1,tt.offsetWidth);
+    const pivotLocalX=arm.offsetWidth*(61.5/82);
+    const pivotLocalY=arm.offsetHeight*(19.3/174);
+    const px=r.left+(arm.offsetLeft+pivotLocalX)*scale;
+    const py=r.top+(arm.offsetTop+pivotLocalY)*scale;
+    return Math.atan2(-(x-px),y-py)*(180/Math.PI);
+  }
+  function resolveTargetIdx(){
+    if(lastPreviewIdx!==null&&tracks[lastPreviewIdx]?.preview)return lastPreviewIdx;
+    if(selected!==null&&tracks[selected]?.preview)return selected;
+    return tracks.findIndex(t=>t.preview);
+  }
+
+  arm.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;
+    e.preventDefault();ensureFxAudio();
+    arm.setPointerCapture(e.pointerId);
+    isDraggingArm=true;moved=false;
+    downX=e.clientX;downY=e.clientY;
+    grabOffset=armAngle-rawPointerAngle(e.clientX,e.clientY);
+    arm.classList.add('dragging');
+  });
+
+  arm.addEventListener('pointermove',e=>{
+    if(!isDraggingArm)return;
+    if(Math.hypot(e.clientX-downX,e.clientY-downY)>5)moved=true;
+    const next=clamp(rawPointerAngle(e.clientX,e.clientY)+grabOffset,ARM_PARK,ARM_MAX);
+    setArmAngle(next);
+    if(next>=ARM_START){
+      const i=resolveTargetIdx();
+      if(i!==-1&&!player.playing){player.start(i);updatePlayButtons();setVinylSpinning(true,tracks[i]?.name)}
+    }else if(player.playing){
+      player.pause();updatePlayButtons();setVinylSpinning(false,tracks[lastPreviewIdx]?.name,true);
+    }
+  });
+
+  function endDrag(e){
+    if(!isDraggingArm)return;
+    isDraggingArm=false;arm.classList.remove('dragging');
+    try{arm.releasePointerCapture(e.pointerId)}catch(_){}
+
+    if(!moved){
+      if(player.playing||armAngle>=ARM_START){
+        player.pause();updatePlayButtons();setArmAngle(ARM_PARK);
+        setVinylSpinning(false,tracks[lastPreviewIdx]?.name,true);
+      }else{
+        const i=resolveTargetIdx();
+        if(i!==-1){
+          player.start(i);updatePlayButtons();setArmAngle(ARM_REST);
+          setVinylSpinning(true,tracks[i]?.name);
+        }
+      }
+      return;
+    }
+
+    if(armAngle<ARM_START){
+      requestAnimationFrame(()=>setArmAngle(ARM_PARK));
+      if(player.playing){player.pause();updatePlayButtons();setVinylSpinning(false,tracks[lastPreviewIdx]?.name,true)}
+    }else{
+      const i=resolveTargetIdx();
+      if(i!==-1&&!player.playing){player.start(i);updatePlayButtons();setVinylSpinning(true,tracks[i]?.name)}
+      if(armAngle<ARM_REST)requestAnimationFrame(()=>setArmAngle(ARM_REST));
+    }
+  }
+  arm.addEventListener('pointerup',endDrag);
+  arm.addEventListener('pointercancel',endDrag);
+
+  arm.addEventListener('keydown',e=>{
+    if(e.key==='ArrowLeft'||e.key==='ArrowDown'){
+      e.preventDefault();
+      setArmAngle(armAngle+3);
+      if(armAngle>=ARM_START&&!player.playing){
+        const idx=resolveTargetIdx();
+        if(idx!==-1){player.start(idx);updatePlayButtons();setVinylSpinning(true,tracks[idx]?.name)}
+      }
+    }else if(e.key==='ArrowRight'||e.key==='ArrowUp'){
+      e.preventDefault();
+      setArmAngle(armAngle-3);
+      if(armAngle<ARM_START&&player.playing){
+        player.pause();updatePlayButtons();setVinylSpinning(false,tracks[lastPreviewIdx]?.name,true);
+      }
+    }else if(e.key==='Enter'||e.key===' '){
+      e.preventDefault();
+      toggleVinylPlayback();
+    }
+  });
+})();
+
+/* ---------- Enhanced 3D Tilt & High-Velocity Spam-Click Sleeve Flip ---------- */
+let triggerSleeveGlint=null, resetSleeveFace=null;
+(function initSleeveFlipAndSpin(){
+  const hit=$('#sleeveHit');
+  const inner=$('#sleeveInner');
+  const glintFront=$('#sleeveGlintFront');
+  const glintBack=$('#sleeveGlintBack');
+
+  let isBack=false;
+  let rotY=0;
+  let targetRotY=0;
+  let angVel=0;
+  const MAX_SPIN_VEL=9000;   // deg/s top speed (was 6400); stays under ~150deg/frame at 60fps so it never strobes
+  let spinning=false;
+  let lastClickTs=0, clickStreak=0;   // rapid-click streak drives the momentum boost
+  let tiltX=0;
+  let tiltY=0;
+  let targetTiltX=0;
+  let targetTiltY=0;
+  let isHovering=false;
+  let glintTimer=null;
+
+  function playGlint(onBackFace=false){
+    const el=onBackFace?glintBack:glintFront;
+    if(!el)return;
+    el.classList.remove('run');
+    void el.offsetWidth;
+    el.classList.add('run');
+    clearTimeout(glintTimer);
+    glintTimer=setTimeout(()=>el.classList.remove('run'),720);
+  }
+  triggerSleeveGlint=()=>playGlint(isBack);
+
+  resetSleeveFace=()=>{
+    isBack=false;rotY=0;targetRotY=0;angVel=0;spinning=false;
+    applyTransform();
+  };
+
+  function applyTransform(){
+    inner.style.transform=`rotateX(${tiltX.toFixed(2)}deg) rotateY(${(rotY+tiltY).toFixed(2)}deg)`;
+  }
+
+  function triggerFlip(){
+    isBack=!isBack;
+    const baseSteps=Math.floor((targetRotY+1)/180)+1;
+    const targetIsBack=(baseSteps%2)!==0;
+    const finalSteps=targetIsBack===isBack?baseSteps:baseSteps+1;
+    /* Momentum: every click in a rapid streak adds one more full extra turn than the last,
+       so spam-clicking keeps building speed up to MAX_SPIN_VEL. Face parity is kept (extra turns are even step counts). */
+    const nowTs=performance.now();
+    clickStreak=(nowTs-lastClickTs<280)?clickStreak+1:0;
+    lastClickTs=nowTs;
+    const boost=Math.min(10,clickStreak);
+    const maxSteps=Math.floor((rotY+10800)/180);       // bound how far ahead the target can run
+    let capSteps=maxSteps;if((capSteps%2!==0)!==isBack)capSteps--;
+    const boosted=Math.max(finalSteps,Math.min(finalSteps+boost*2,capSteps));
+    targetRotY=boosted*180;
+    angVel=Math.min(Math.max(angVel,0)+2200,MAX_SPIN_VEL);
+    spinning=true;
+  }
+
+  hit.addEventListener('click',triggerFlip);
+  hit.addEventListener('keydown',e=>{
+    if(e.key==='Enter'||e.key===' '){
+      e.preventDefault();
+      triggerFlip();
+    }
+  });
+
+  hit.addEventListener('pointerenter',()=>{isHovering=true});
+  hit.addEventListener('pointermove',e=>{
+    if(!isHovering)return;
+    const r=hit.getBoundingClientRect();
+    const nx=((e.clientX-r.left)/Math.max(1,r.width))*2-1;
+    const ny=((e.clientY-r.top)/Math.max(1,r.height))*2-1;
+    targetTiltY=clamp(nx*24,-25,25);
+    targetTiltX=clamp(-ny*24,-25,25);
+  });
+  hit.addEventListener('pointerleave',()=>{
+    isHovering=false;
+    targetTiltX=0;
+    targetTiltY=0;
+  });
+
+  let lastTs=null;
+  function step(ts){
+    if(lastTs===null)lastTs=ts;
+    const dt=Math.min(0.05,Math.max(0.001,(ts-lastTs)/1000));
+    lastTs=ts;
+
+    const diff=targetRotY-rotY;
+    const activeSpin=spinning&&(Math.abs(diff)>0.35||Math.abs(angVel)>4);
+
+    if(activeSpin){
+      const omega=27;
+      const accel=diff*(omega*omega)-2*omega*angVel;
+      angVel+=accel*dt;
+      angVel=Math.max(-MAX_SPIN_VEL,Math.min(MAX_SPIN_VEL,angVel));
+      rotY+=angVel*dt;
+    }else if(spinning){
+      rotY=targetRotY;
+      angVel=0;
+      spinning=false;
+      playGlint(isBack);
+    }
+
+    const activeTiltX=activeSpin?0:targetTiltX;
+    const activeTiltY=activeSpin?0:targetTiltY;
+    tiltX+=(activeTiltX-tiltX)*Math.min(1,dt*18);
+    tiltY+=(activeTiltY-tiltY)*Math.min(1,dt*18);
+
+    applyTransform();
+    requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+})();
+
+let backCoverList=[];
+function renderBackCover(title,artist,year,list){
+  $('#sbTitle').textContent=title||'Untitled album';
+  $('#sbYear').textContent=year||'';
+  $('#sbArtist').textContent=artist||'';
+  $('#sbCat').textContent=`${list.length} ${list.length===1?'track':'tracks'}`;
+  backCoverList=list;fitBackCover();
+}
+/* Measures how many rows really fit on the sleeve back (1 column, else 2) and shows that many tracks.
+   If the list is longer, the last row becomes "+N more tracks" so nothing is ever clipped. */
+function fitBackCover(){
+  const box=$('#sbTracks');if(!box)return;
+  const list=backCoverList,total=list.length;
+  const row=(t,i)=>`<div class="sb-tr"><span>${String(i+1).padStart(2,'0')}</span><span>${esc(t.name)}</span></div>`;
+  const rowsFor=cols=>{
+    box.className='sb-tracks'+(cols===2?' cols-2':'');
+    box.innerHTML=row({name:'Ag'},0);                                  // probe row
+    const h=box.clientHeight,rh=box.firstElementChild.getBoundingClientRect().height,gap=parseFloat(getComputedStyle(box).rowGap)||0;
+    return h>0&&rh>0?Math.max(1,Math.floor((h+gap)/(rh+gap))):(cols===1?8:9);   // sensible fallback while the sleeve is hidden
+  };
+  let cols=1,rows=rowsFor(1);
+  if(total>rows){cols=2;rows=rowsFor(2)}
+  box.className='sb-tracks'+(cols===2?' cols-2':'');
+  const show=total>rows*cols?Math.max(cols,(rows-1)*cols):total;
+  let html=list.slice(0,show).map(row).join('');
+  if(total>show){const n=total-show;html+=`<div class="sb-more">+${n} more ${n===1?'track':'tracks'}</div>`}
+  box.innerHTML=html;
+}
+if('ResizeObserver' in window){let lastH=0;new ResizeObserver(()=>{const h=$('#sbTracks').clientHeight;if(h&&h!==lastH){lastH=h;fitBackCover()}}).observe($('#sbTracks'))}
+
+/* ---------- Network & Music Providers ---------- */
+function jsonp(url,timeout=9000){return new Promise((res,rej)=>{
+  const cb='jp'+Math.random().toString(36).slice(2),s=document.createElement('script');
+  const done=()=>{clearTimeout(to);delete window[cb];s.remove()};
+  const to=setTimeout(()=>{done();rej(new Error('timed out'))},timeout);
+  window[cb]=d=>{done();res(d)};s.onerror=()=>{done();rej(new Error('blocked or offline'))};
+  s.src=url+(url.includes('?')?'&':'?')+'callback='+cb;document.head.appendChild(s)})}
+async function getJSON(url){try{return await jsonp(url)}catch(e){const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}}
+const dz=(p,extra='')=>`https://api.deezer.com/${p}${p.includes('?')?'&':'?'}output=jsonp${extra}`;
+
+function mapItunesAlbums(rows){
+  return (rows||[]).filter(a=>a.collectionId&&a.collectionType==='Album'&&(a.trackCount||0)>1).map(a=>({
+    p:'itunes',id:a.collectionId,artistId:a.artistId,title:a.collectionName,artist:a.artistName,
+    thumb:(a.artworkUrl100||'').replace('100x100bb','600x600bb'),
+    art:[(a.artworkUrl100||'').replace('100x100bb','1000x1000bb'),(a.artworkUrl100||'').replace('100x100bb','600x600bb'),a.artworkUrl100],
+    year:(a.releaseDate||'').slice(0,4),tracksCount:a.trackCount,explicit:a.collectionExplicitness||''
+  }));
+}
+async function itunesSearch(q){return mapItunesAlbums((await getJSON('https://itunes.apple.com/search?media=music&entity=album&explicit=Yes&limit=100&term='+encodeURIComponent(q))).results)}
+async function itunesArtistAlbums(artist){
+  const d=await getJSON('https://itunes.apple.com/search?media=music&entity=musicArtist&limit=3&term='+encodeURIComponent(artist));
+  const art=(d.results||[])[0];if(!art||!art.artistId)return [];
+  const l=await getJSON('https://itunes.apple.com/lookup?entity=album&limit=50&id='+art.artistId);
+  return mapItunesAlbums((l.results||[]).filter(a=>a.wrapperType==='collection'));
+}
+async function deezerSearch(q){
+  const d=await jsonp(dz('search/album?limit=50&q='+encodeURIComponent(q)));
+  return (d.data||[]).filter(a=>!a.record_type||a.record_type==='album').filter(a=>!a.nb_tracks||a.nb_tracks>1).map(a=>({
+    p:'deezer',id:a.id,artistId:a.artist?.id,title:a.title,artist:a.artist?.name,thumb:a.cover_xl||a.cover_big||a.cover_medium,
+    art:[a.cover_xl,a.cover_big,a.cover_medium],year:'',tracksCount:a.nb_tracks,explicit:a.explicit_lyrics?'explicit':'notExplicit'
+  }));
+}
+async function deezerNew(){
+  const d=await jsonp(dz('editorial/0/releases?limit=30'));
+  return (d.data||[]).filter(a=>(a.nb_tracks||0)>1).map(a=>({p:'deezer',id:a.id,artistId:a.artist?.id,title:a.title,artist:a.artist?.name,thumb:a.cover_xl||a.cover_big||a.cover_medium,art:[a.cover_xl,a.cover_big,a.cover_medium],year:''}));
+}
+async function lookup(r){
+  if(r.p==='itunes'){
+    const d=await getJSON('https://itunes.apple.com/lookup?entity=song&id='+r.id);
+    const c=(d.results||[]).find(x=>x.wrapperType==='collection');if(!c)throw new Error('Album details were not returned by Apple Music.');
+    const ts=d.results.filter(x=>x.wrapperType==='track').sort((a,b)=>(a.discNumber-b.discNumber)||(a.trackNumber-b.trackNumber));
+    const u=c.artworkUrl100||r.thumb;
+    return{title:c.collectionName,artist:c.artistName,year:(c.releaseDate||'').slice(0,4),releaseDate:c.releaseDate||'',art:[u&&u.replace('100x100bb','1000x1000bb'),u&&u.replace('100x100bb','600x600bb'),u],tracks:ts.map(t=>({name:t.trackName,preview:t.previewUrl}))};
+  }
+  const [a,t]=await Promise.all([jsonp(dz('album/'+r.id)),jsonp(dz(`album/${r.id}/tracks?limit=100`))]);
+  const list=(t.data||[]).slice().sort((x,y)=>(x.disk_number-y.disk_number)||(x.track_position-y.track_position));
+  return{title:a.title,artist:a.artist?.name,year:(a.release_date||'').slice(0,4),releaseDate:a.release_date||'',art:[a.cover_xl,a.cover_big,a.cover_medium].filter(Boolean),tracks:list.map(x=>({name:x.title,preview:x.preview}))};
+}
+function parseQuery(raw){
+  const q=raw.trim(),m=q.match(/^(.+?)\s+(?:from|by)\s+(.+)$/i);
+  if(m)return{cleaned:`${m[1].trim()} ${m[2].trim()}`,albumHint:m[1].trim(),artistHint:m[2].trim()};
+  return{cleaned:q.replace(/\b(from|by|album)\b/gi,' ').replace(/\s+/g,' ').trim()||q,albumHint:'',artistHint:''};
+}
+// Search-only folding: preserve displayed names and saved ranking keys.
+const searchSymbols={'$':'s','!':'i','@':'a','0':'o','3':'e','4':'a','5':'s','7':'t'};
+function searchFold(s){return String(s||'').normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/[$!@]/g,c=>searchSymbols[c]).replace(/[^\p{L}\p{N}]+/gu,' ').trim()}
+function searchVariants(q){
+  const out=new Set([q]);const plain=searchFold(q);if(plain)out.add(plain);
+  // Bounded generic substitutions, not artist-specific aliases.
+  const words=plain.split(' ');
+  for(const [letter,symbol] of [['s','$'],['i','!'],['a','@']]){
+    for(let i=0;i<words.length&&out.size<7;i++){
+      const w=words[i];if(w.length<3||!w.includes(letter))continue;
+      const copy=words.slice();copy[i]=w.replace(letter,symbol);out.add(copy.join(' '));
+    }
+  }
+  return [...out].slice(0,7);
+}
+function artistMatches(name,q){
+  const n=searchFold(name),t=searchFold(q);
+  return !!t&&(artistKey(n)===artistKey(t)||t.split(/\s+/).every(w=>n.split(/\s+/).some(v=>v.startsWith(w))));
+}
+const artistKey = s => searchFold(s).replace(/^the /,'').replace(/[^\p{L}\p{N}]/gu,'');
+const artistPopularityCache=new Map();
+const artistIdentity=(p,id)=>id?`${p}:${id}`:'';
+const albumIdentity=(a)=>artistIdentity(a.p,a.artistId)||`${a.p}:name:${artistKey(a.artist)}`;
+function bounded(p,ms=2200){return Promise.race([p.catch(()=>null),new Promise(r=>setTimeout(()=>r(null),ms))])}
+async function discoverArtists(q){
+  const batches=await Promise.all(searchVariants(q).map(q=>Promise.all([
+    bounded(jsonp('https://itunes.apple.com/search?media=music&entity=musicArtist&attribute=artistTerm&limit=15&term='+encodeURIComponent(q),2100)),
+    bounded(jsonp(dz('search/artist?limit=20&q='+encodeURIComponent(q)),2100)),
+    bounded(jsonp(dz('search?limit=40&order=RANKING&q='+encodeURIComponent(q)),2100))
+  ])));
+  const apple={results:batches.flatMap(b=>b[0]?.results||[])},deezer={data:batches.flatMap(b=>b[1]?.data||[])},tracks={data:batches.flatMap(b=>b[2]?.data||[])};
+  const artists=new Map(),albumRanks=new Map(),titleRanks=new Map();
+  function add(p,id,name,i,fans=0,rank=0){
+    if(!id||!name||!artistMatches(name,q))return;
+    const k=artistIdentity(p,id),a=artists.get(k)||{p,id,name,order:i,fans:0,rank:0};
+    a.order=Math.min(a.order,i);a.fans=Math.max(a.fans,Number(fans)||0);a.rank=Math.max(a.rank,Number(rank)||0);artists.set(k,a);
+  }
+  (apple?.results||[]).forEach((a,i)=>add('itunes',a.artistId,a.artistName,i));
+  (deezer?.data||[]).forEach((a,i)=>add('deezer',a.id,a.name,i,a.nb_fan));
+  (tracks?.data||[]).forEach((t,i)=>{
+    if(!artistMatches(t.artist?.name,q))return;
+    add('deezer',t.artist?.id,t.artist?.name,i,0,t.rank);
+    const rank=Number(t.rank)||0,k=String(t.album?.id||''),tk=artistKey(t.artist?.name)+'|'+searchFold(t.album?.title);
+    if(k)albumRanks.set(k,Math.max(albumRanks.get(k)||0,rank));
+    if(t.album?.title)titleRanks.set(tk,Math.max(titleRanks.get(tk)||0,rank));
+  });
+  await Promise.all([...artists.values()].filter(a=>a.p==='deezer').sort((a,b)=>b.rank-a.rank||a.order-b.order).slice(0,6).map(async a=>{
+    const c=artistPopularityCache.get(a.id);if(c&&Date.now()-c.time<120000){a.fans=Math.max(a.fans,c.fans);return}
+    if(!a.fans){const d=await bounded(jsonp(dz('artist/'+a.id),1200),1300);a.fans=Number(d?.nb_fan)||0;}
+    if(a.fans){artistPopularityCache.set(a.id,{fans:a.fans,time:Date.now()});while(artistPopularityCache.size>64)artistPopularityCache.delete(artistPopularityCache.keys().next().value)}
+  }));
+  return {artists,albumRanks,titleRanks};
+}
+function rankResults(items,q,albumHint='',artistHint='',data={}){
+  const {artists=new Map(),albumRanks=new Map(),titleRanks=new Map()}=data;
+  const term=searchFold(albumHint||q),at=artistHint||q;
+  const relevant=items.filter(a=>artistHint?artistMatches(a.artist,at)&&searchFold(a.title).includes(term):artistMatches(a.artist,at)||searchFold(a.title).includes(term));
+  const scored=(relevant.length?relevant:artistHint?[]:items).map((a,i)=>{
+    const title=searchFold(a.title),k=albumIdentity(a),artist=artists.get(k),rank=a.p==='deezer'?(albumRanks.get(String(a.id))||0):(titleRanks.get(artistKey(a.artist)+'|'+title)||0);
+    let score=(title===term?180:title.includes(term)?35:0)+(artistMatches(a.artist,at)?30:0);
+    score+=Math.max(0,20-Math.log2(i+1)*4)+Math.log10(1+(artist?.fans||0))*10+Math.min(65,rank/1000000*65)+Math.min(25,(artist?.rank||0)/1000000*25);
+    // Apple albums retain their own artist ID; never transfer fan counts by name.
+    if(artist)score+=Math.max(0,12-artist.order*2);
+    return {...a,_score:score};
+  }).sort((a,b)=>b._score-a._score);
+  const ids=new Set(),titles=new Map();return scored.filter(a=>{
+    const id=a.p+':'+a.id;if(ids.has(id))return false;ids.add(id);
+    const k=artistKey(a.artist)+'|'+norm(a.title),prev=titles.get(k)||[];
+    if(prev.some(b=>b.p!==a.p&&(!b.year||!a.year||b.year===a.year)||b.p===a.p&&b.artistId===a.artistId&&b.year===a.year))return false;
+    prev.push(a);titles.set(k,prev);return true;
+  });
+}
+const searchCache=new Map();
+async function search(q){
+  const key=q.trim(),cached=searchCache.get(key);
+  if(cached&&Date.now()-cached.time<120000)return cached.rows.map(a=>({...a}));
+  const {cleaned,albumHint,artistHint}=parseQuery(q),term=artistHint||cleaned;
+  const discovery=discoverArtists(term).catch(()=>({}));
+  const terms=searchVariants(cleaned);if(albumHint&&searchFold(albumHint)!==searchFold(cleaned))terms.push(albumHint);
+  const results=[];
+  await Promise.all(terms.flatMap(t=>[bounded(itunesSearch(t),3000),bounded(deezerSearch(t),3000)]).map(async job=>{
+    const rows=await job;if(rows?.length)results.push(...rows);
+  }));
+  const data=await discovery;
+  // Direct album searches usually suffice; only expand when results are sparse.
+  if(!albumHint&&results.filter(a=>artistMatches(a.artist,term)).length<6){
+    const candidates=[...(data.artists?.values()||[])].sort((a,b)=>Math.log10(1+b.fans)-Math.log10(1+a.fans)||b.rank-a.rank||a.order-b.order).slice(0,2);
+    await Promise.all(candidates.map(async a=>{
+      const rows=await bounded(a.p==='itunes'?jsonp('https://itunes.apple.com/lookup?entity=album&limit=30&id='+a.id,1600).then(d=>mapItunesAlbums(d.results)):jsonp(dz('artist/'+a.id+'/albums?limit=30'),1600).then(d=>(d.data||[]).map(r=>({p:'deezer',id:r.id,artistId:a.id,artist:a.name,title:r.title,thumb:r.cover_big,art:[r.cover_xl,r.cover_big],year:(r.release_date||'').slice(0,4)}))),1800);
+      if(rows)results.push(...rows.filter(r=>String(r.artistId)===String(a.id)));
+    }));
+  }
+  const rows=rankResults(results,cleaned,albumHint,artistHint,data).slice(0,100);
+  if(rows.length){searchCache.set(key,{time:Date.now(),rows:rows.map(a=>({...a}))});while(searchCache.size>12)searchCache.delete(searchCache.keys().next().value)}
+  return rows;
+}
+function hydrateDates(list,sid,from=0,to=list.length){
+  list.slice(from,to).map((a,off)=>({a,i:from+off})).filter(x=>!x.a.year&&x.a.p==='deezer').slice(0,15).forEach(async({a,i})=>{
+    try{
+      const d=await jsonp(dz('album/'+a.id),6000);if(sid!==searchId||allResults[i]!==a)return;
+      const y=(d.release_date||'').slice(0,4);if(!y)return;a.year=y;
+      const sub=$(`#results .res[data-i="${i}"] .res-sub`);if(sub)sub.textContent=[a.artist,y].filter(Boolean).join(' · ');
+    }catch(e){}
+  });
+}
+
+function loadImg(url,cors){return new Promise(r=>{const i=new Image();if(cors)i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r(null);i.src=url})}
+async function loadCover(urls){
+  urls=urls.filter(Boolean);
+  for(const u of urls){const i=await loadImg(u,true);if(i)return{img:i,url:u,ok:true}}
+  for(const u of urls){const i=await loadImg(u,false);if(i)return{img:null,url:u,ok:false}}
+  return null;
+}
+
+/* ---------- Search Results & Manual Entry ---------- */
+function renderResultCard(a,i,staggerIdx=0){
+  const delay=Math.min(staggerIdx,12)*24;
+  return `<button class="res" data-i="${i}" style="--stagger:${delay}ms"><div class="res-thumb"><img src="${esc(a.thumb)}" alt="" loading="lazy"></div><div class="res-info"><b>${esc(a.title)}</b><span class="res-sub">${esc(a.artist)}${a.year?' · '+esc(a.year):''}</span></div></button>`;
+}
+function updateMoreBtn(){
+  const rem=allResults.length-shownCount;if(rem<=0){$('#moreWrap').classList.add('hide');return}
+  $('#moreWrap').classList.remove('hide');$('#moreMeta').textContent=`+${Math.min(MORE_STEP,rem)} · ${shownCount} of ${allResults.length}`;
+}
+function showResults(list,heading,sid){
+  $('#rh').textContent=heading;$('#rh').classList.toggle('hide',!heading);
+  allResults=list;window._res=list;shownCount=Math.min(list.length,INIT_RESULTS);
+  $('#results').innerHTML=list.slice(0,shownCount).map((a,i)=>renderResultCard(a,i,i)).join('');
+  updateMoreBtn();hydrateDates(list,sid,0,shownCount);
+}
+$('#moreRes').addEventListener('click',()=>{
+  if(shownCount>=allResults.length)return;
+  const prev=shownCount;shownCount=Math.min(allResults.length,shownCount+MORE_STEP);
+  $('#results').insertAdjacentHTML('beforeend',allResults.slice(prev,shownCount).map((a,off)=>renderResultCard(a,prev+off,off)).join(''));
+  updateMoreBtn();hydrateDates(allResults,searchId,prev,shownCount);
+});
+$('#sf').addEventListener('submit',async e=>{
+  e.preventDefault();const q=$('#q').value.trim();if(!q)return;
+  const sid=++searchId;status('searching...');$('#results').innerHTML='';$('#rh').classList.add('hide');$('#moreWrap').classList.add('hide');
+  try{const l=await search(q);if(sid!==searchId)return;if(!l.length){status('no albums found. try artist name or fewer words.');return}status('');showResults(l,'results',sid)}
+  catch(err){if(sid===searchId){status('search failed ('+err.message+'). open file directly in browser or enter manually.',true);$('#manual').open=true}}
+});
+$('#results').addEventListener('click',async e=>{
+  const b=e.target.closest('.res');if(!b)return;
+  const r=window._res[+b.dataset.i],my=++loadId;status('loading '+r.title+'...');
+  try{const a=await lookup(r);if(my!==loadId)return;await setAlbum(a.title,a.artist,a.year,a.art?.length?a.art:[r.thumb],a.tracks,my,{releaseDate:a.releaseDate||''});if(my===loadId)status('')}
+  catch(err){status('could not load album ('+err.message+').',true)}
+});
+
+let coverVersion=0;
+function applyCoverState(c){
+  coverVersion++;
+  if(c){
+    $('#cover').src=c.url;$('#cover').classList.remove('hide');$('#coverFallback').classList.add('hide');
+    $('#vinylArt').src=c.url;$('#vinylArt').classList.remove('hide');$('#vinylLblTxt').classList.add('hide');
+    album.img=c.img;$('#cn').textContent=c.ok?'':'cover cannot be recorded due to CORS. use "replace cover" for video art.';
+  }else{
+    $('#cover').removeAttribute('src');$('#cover').classList.add('hide');$('#coverFallback').classList.remove('hide');
+    $('#vinylArt').removeAttribute('src');$('#vinylArt').classList.add('hide');$('#vinylLblTxt').classList.remove('hide');
+    album.img=null;$('#cn').textContent='';
+  }
+  scheduleLivePreview();
+}
+$('#mc').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  if(manualUrl)URL.revokeObjectURL(manualUrl);
+  $('#mcName').textContent=f.name;manualUrl=URL.createObjectURL(f);$('#mp').src=manualUrl;$('#mp').classList.remove('hide');
+};
+$('#mgo').onclick=async()=>{
+  const names=$('#ml').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(!names.length){status('add at least one track title.',true);return}
+  await setAlbum($('#mt').value.trim()||'Untitled album',$('#ma').value.trim(),'',manualUrl?[manualUrl]:[],names.map(n=>({name:n})),++loadId);status('');
+};
+$('#cf').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  if(coverObjUrl){URL.revokeObjectURL(coverObjUrl);coverObjUrl=''}
+  $('#cfName').textContent=f.name;coverObjUrl=URL.createObjectURL(f);
+  applyCoverState({url:coverObjUrl,img:await loadImg(coverObjUrl,false),ok:true});
+  $('#cfReset').textContent=origCover?'use original':'clear cover';$('#cfReset').classList.remove('hide');
+};
+$('#cfReset').onclick=()=>{
+  if(coverObjUrl){URL.revokeObjectURL(coverObjUrl);coverObjUrl=''}
+  $('#cf').value='';$('#cfName').textContent='';$('#cfReset').classList.add('hide');applyCoverState(origCover);
+};
+
+/* ---------- Waveform Drawing & 3-State Rectangular Fade Boxes ---------- */
+function computePeaks(buf,bars=100){
+  const ch=buf.getChannelData(0),step=Math.max(1,Math.floor(ch.length/bars)),peaks=[];
+  for(let i=0;i<bars;i++){
+    let max=0,start=i*step,end=Math.min(ch.length,start+step);
+    for(let j=start;j<end;j+=Math.max(1,Math.floor((end-start)/64))){const v=Math.abs(ch[j]);if(v>max)max=v}
+    peaks.push(max);
+  }
+  const top=Math.max(0.01,...peaks);return peaks.map(p=>p/top);
+}
+function getClipMinSpan(dur){return Math.min(dur,8)}
+function getClipMaxSpan(dur){return Math.min(dur,180)}
+function syncClipInputsAndDuration(fromUserDuration=false){
+  if(!scrubberBuf)return;
+  const dur=scrubberBuf.duration||1,minSpan=getClipMinSpan(dur),maxSpan=getClipMaxSpan(dur);
+  if(fromUserDuration){
+    const span=clamp(clamp(+$('#duration').value||20,8,180),minSpan,maxSpan);
+    if(clipStart+span>dur)clipStart=Math.max(0,dur-span);
+    clipEnd=clamp(clipStart+span,clipStart+minSpan,dur);
+  }else{
+    clipStart=clamp(clipStart,0,Math.max(0,dur-minSpan));
+    clipEnd=clamp(clipEnd,clipStart+minSpan,dur);
+    if(clipEnd-clipStart>maxSpan)clipEnd=clipStart+maxSpan;
+    $('#duration').value=Math.max(8,Math.min(180,Number((clipEnd-clipStart).toFixed(1))));
+  }
+  $('#astart').value=Number(clipStart.toFixed(1));$('#aend').value=Number(clipEnd.toFixed(1));
+  $('#astart').max=Number(Math.max(0,dur-minSpan).toFixed(1));$('#aend').max=Number(dur.toFixed(1));
+  drawWaveform();
+}
+
+function drawWaveform(){
+  const cv=$('#audioWave');if(!cv||!scrubberBuf||!scrubberPeaks)return;
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const cssW=Math.max(200,cv.clientWidth||700);
+  const cssH=72;
+  const targetW=Math.round(cssW*dpr),targetH=Math.round(cssH*dpr);
+  if(cv.width!==targetW||cv.height!==targetH){cv.width=targetW;cv.height=targetH}
+
+  const ctx=cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const W=cssW,H=cssH;
+
+  ctx.fillStyle='#000000';ctx.fillRect(0,0,W,H);
+
+  const dur=scrubberBuf.duration||1;
+  const sFrac=clamp(clipStart/dur,0,1),eFrac=clamp(clipEnd/dur,0,1);
+  const span=Math.max(0.1,clipEnd-clipStart);
+
+  let fi=$('#fadeInOn').checked?Math.max(0,+$('#fadeIn').value||0):0;
+  let fo=$('#fadeOutOn').checked?Math.max(0,+$('#fadeOut').value||0):0;
+  if(fi+fo>span&&fi+fo>0){const scale=span/(fi+fo);fi*=scale;fo*=scale}
+
+  const sx=Math.round(sFrac*W),ex=Math.round(eFrac*W);
+  const fiX=Math.round(clamp((clipStart+fi)/dur,0,1)*W);
+  const foX=Math.round(clamp((clipEnd-fo)/dur,0,1)*W);
+
+  ctx.fillStyle='#0b0b0b';
+  ctx.fillRect(sx,0,Math.max(1,ex-sx),H);
+
+  const inW=Math.max(0,fiX-sx);
+  const outW=Math.max(0,ex-foX);
+  if(fi>0&&inW>0){
+    ctx.fillStyle='rgba(175,175,175,0.22)';
+    ctx.fillRect(sx,0,inW,H);
+  }
+  if(fo>0&&outW>0){
+    ctx.fillStyle='rgba(175,175,175,0.22)';
+    ctx.fillRect(foX,0,outW,H);
+  }
+
+  const n=scrubberPeaks.length,bw=W/n,midY=H/2,maxBarH=H-26;
+  for(let i=0;i<n;i++){
+    const tPos=((i+0.5)/n)*dur;
+    const inside=tPos>=clipStart&&tPos<=clipEnd;
+    let env=1;
+    if(inside){
+      if(fi>0&&tPos-clipStart<fi)env=Math.max(0.06,(tPos-clipStart)/fi);
+      if(fo>0&&clipEnd-tPos<fo)env=Math.min(env,Math.max(0.06,(clipEnd-tPos)/fo));
+    }
+    const h=Math.max(2,Math.round(scrubberPeaks[i]*maxBarH*(inside?env:1)));
+    ctx.fillStyle=inside?'#f0f0f0':'#262626';
+    ctx.fillRect(Math.floor(i*bw)+1,midY-h/2,Math.max(2,Math.floor(bw)-2),h);
+  }
+
+  ctx.save();
+  if(fi>0&&inW>0){
+    ctx.strokeStyle='rgba(255,255,255,0.88)';
+    ctx.lineWidth=1.5;
+    ctx.beginPath();
+    ctx.moveTo(fiX,0);
+    ctx.lineTo(fiX,H);
+    ctx.stroke();
+  }
+  if(fo>0&&outW>0){
+    ctx.strokeStyle='rgba(255,255,255,0.88)';
+    ctx.lineWidth=1.5;
+    ctx.beginPath();
+    ctx.moveTo(foX,0);
+    ctx.lineTo(foX,H);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  fadeInHitRect=null;
+  fadeOutHitRect=null;
+  ctx.save();
+  ctx.font='600 10px "JetBrains Mono","IBM Plex Mono",monospace';
+  ctx.textBaseline='middle';
+  ctx.textAlign='center';
+
+  function drawAdaptiveRectBox(zoneLeft,zoneW,fullLabel,shortLabel){
+    if(zoneW<=2)return null;
+    const boxH=13,boxY=4;
+    const fullW=Math.ceil(ctx.measureText(fullLabel).width)+8;
+    const shortW=Math.ceil(ctx.measureText(shortLabel).width)+4;
+    let text='';
+    let boxW=0;
+    if(zoneW>=fullW+8){
+      text=fullLabel;
+      boxW=fullW;
+    }else if(zoneW>=shortW+8){
+      text=shortLabel;
+      boxW=shortW;
+    }else{
+      return{x:Math.max(0,zoneLeft+zoneW-8),y:0,w:16,h:H};
+    }
+    const centerX=zoneLeft+zoneW/2;
+    const bx=centerX-boxW/2;
+    ctx.fillStyle='#ffffff';
+    ctx.fillRect(bx,boxY,boxW,boxH);
+    ctx.fillStyle='#000000';
+    ctx.fillText(text,bx+boxW/2,boxY+boxH/2+0.5);
+    return{x:bx-4,y:0,w:boxW+8,h:boxH+8};
+  }
+
+  if(fi>0&&inW>0){
+    fadeInHitRect=drawAdaptiveRectBox(sx,inW,'fade in','in');
+  }
+  if(fo>0&&outW>0){
+    fadeOutHitRect=drawAdaptiveRectBox(foX,outW,'fade out','out');
+  }
+  ctx.restore();
+
+  ctx.fillStyle='#ffffff';
+  ctx.fillRect(Math.max(0,sx-1),0,3,H);
+  ctx.fillRect(Math.min(W-3,ex-1),0,3,H);
+
+  let readout=`${fmtTime(clipStart)} – ${fmtTime(clipEnd)} (${(clipEnd-clipStart).toFixed(1)}s)`;
+  if(auditionPlaying&&auditionCtx&&!seekDragging)playhead=Math.min(auditionEnd,auditionStartOff+(auditionCtx.currentTime-auditionStartTime));
+  const px=clamp(playhead/dur*W,2,W-2);
+  ctx.fillStyle='#ffffff';ctx.fillRect(px-1,0,2,H);
+  ctx.beginPath();ctx.moveTo(px-5,0);ctx.lineTo(px+5,0);ctx.lineTo(px,7);ctx.fill();
+  if(auditionPlaying||seekDragging)readout=`${fmtTime(playhead)} / ${fmtTime(dur)} (${(clipEnd-clipStart).toFixed(1)}s)`;
+  $('#auditionTime').textContent=readout;
+}
+
+function startAudition(fromSec,forScrub=false){
+  if(!scrubberBuf)return;
+  if(player.playing){player.pause();updatePlayButtons();setArmAngle(ARM_PARK);setVinylSpinning(false,tracks[lastPreviewIdx]?.name,true)}
+  if(!auditionCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;auditionCtx=new AC()}
+  if(auditionCtx.state==='suspended')auditionCtx.resume().catch(()=>{});
+  const now=auditionCtx.currentTime;
+  if(auditionSrc){
+    const oldSrc=auditionSrc,oldGain=auditionGain;auditionSrc=null;auditionGain=null;
+    try{if(oldGain){oldGain.gain.cancelScheduledValues(now);oldGain.gain.setValueAtTime(oldGain.gain.value,now);oldGain.gain.linearRampToValueAtTime(0,now+0.014);oldSrc.stop(now+0.016)}else oldSrc.stop()}catch(e){}
+  }
+  const dur=scrubberBuf.duration||1,off=clamp(fromSec,0,Math.max(0,dur-0.05)),playLen=forScrub?Math.min(2.5,dur-off):Math.max(0.01,(off>=clipStart&&off<clipEnd?clipEnd:dur)-off);
+  auditionEnd=off+playLen;playhead=off;
+  const src=auditionCtx.createBufferSource();src.buffer=scrubberBuf;
+  const g=auditionCtx.createGain();
+  if(forScrub||off<clipStart||off>=clipEnd){g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(1,now+0.014)}
+  else{
+    const totalSpan=Math.max(0.1,clipEnd-clipStart);
+    let fi=$('#fadeInOn').checked?Math.max(0,+$('#fadeIn').value||0):0,fo=$('#fadeOutOn').checked?Math.max(0,+$('#fadeOut').value||0):0;
+    if(fi+fo>totalSpan&&fi+fo>0){const s=totalSpan/(fi+fo);fi*=s;fo*=s}
+    const fadeInEndAt=clipStart+fi,fadeOutStartAt=clipEnd-fo;
+    if(off<fadeInEndAt&&fi>0){g.gain.setValueAtTime(clamp((off-clipStart)/fi,0.01,1),now);g.gain.linearRampToValueAtTime(1,now+(fadeInEndAt-off))}
+    else{g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(1,now+0.014)}
+    if(fo>0){
+      const tfo=fadeOutStartAt-off;
+      if(tfo>0.014){g.gain.setValueAtTime(1,now+tfo);g.gain.linearRampToValueAtTime(0,now+playLen)}
+      else{g.gain.setValueAtTime(clamp((clipEnd-off)/fo,0,1),now);g.gain.linearRampToValueAtTime(0,now+playLen)}
+    }
+  }
+  src.connect(g);g.connect(auditionCtx.destination);
+  src.onended=()=>{if(auditionSrc===src)stopAudition()};
+  auditionSrc=src;auditionGain=g;auditionStartOff=off;auditionStartTime=now;auditionPlaying=true;
+  $('#auditionBtn').textContent='❚❚ stop';src.start(now,off,playLen);
+  let lastWavePaint=-Infinity;
+  const tick=(now)=>{if(!auditionPlaying)return;if(now-lastWavePaint>=1000/30-1){drawWaveform();lastWavePaint=now}auditionRaf=requestAnimationFrame(tick)};
+  if(auditionRaf)cancelAnimationFrame(auditionRaf);
+  auditionRaf=requestAnimationFrame(tick);
+}
+function triggerScrubAudio(atSec){
+  if(!auditionPlaying)return;
+  const nowMs=performance.now();clearTimeout(scrubSettleTimer);
+  const run=()=>{scrubLastPlayMs=performance.now();startAudition(atSec,true)};
+  if(nowMs-scrubLastPlayMs>=110){clearTimeout(scrubThrottleTimer);scrubThrottleTimer=null;run()}
+  else if(!scrubThrottleTimer)scrubThrottleTimer=setTimeout(()=>{scrubThrottleTimer=null;run()},110-(nowMs-scrubLastPlayMs));
+  scrubSettleTimer=setTimeout(()=>{if(auditionPlaying)startAudition(clipStart,false)},160);
+}
+$('#auditionBtn').onclick=()=>{if(auditionPlaying)stopAudition();else startAudition(playhead>=scrubberBuf?.duration?clipStart:playhead,false)};
+$('#astart').oninput=()=>{if(!scrubberBuf)return;clipStart=clamp(+$('#astart').value||0,0,Math.max(0,clipEnd-getClipMinSpan(scrubberBuf.duration||1)));syncClipInputsAndDuration(false);scheduleSave()};
+$('#aend').oninput=()=>{if(!scrubberBuf)return;const dur=scrubberBuf.duration||1;clipEnd=clamp(+$('#aend').value||dur,clipStart+getClipMinSpan(dur),dur);syncClipInputsAndDuration(false);scheduleSave()};
+
+(function initScrubberDrag(){
+  const cv=$('#audioWave');let mode=null,wasPlaying=false,fadeOffset=0;
+  function xToSec(x){const r=cv.getBoundingClientRect();return clamp((x-r.left)/Math.max(1,r.width),0,1)*(scrubberBuf?.duration||1)}
+  function hitBox(rect,localX,localY){return rect&&localX>=rect.x&&localX<=rect.x+rect.w&&localY>=rect.y&&localY<=rect.y+rect.h}
+
+  cv.addEventListener('pointerdown',e=>{
+    if(!scrubberBuf)return;
+    const r=cv.getBoundingClientRect(),dur=scrubberBuf.duration||1;
+    const localX=e.clientX-r.left,localY=e.clientY-r.top;
+    const sx=(clipStart/dur)*r.width,ex=(clipEnd/dur)*r.width;
+    const fi=$('#fadeInOn').checked?Math.max(0,+$('#fadeIn').value||0):0;
+    const fo=$('#fadeOutOn').checked?Math.max(0,+$('#fadeOut').value||0):0;
+    const fiX=((clipStart+fi)/dur)*r.width,foX=((clipEnd-fo)/dur)*r.width;
+
+    wasPlaying=auditionPlaying;
+    const px=playhead/dur*r.width;
+    if(localY<=8&&Math.abs(localX-px)<=7)mode='seek';
+    else if(hitBox(fadeInHitRect,localX,localY)&&localY<=22){mode='fadeIn';fadeOffset=fiX-localX}
+    else if(hitBox(fadeOutHitRect,localX,localY)&&localY<=22){mode='fadeOut';fadeOffset=foX-localX}
+    else if(Math.abs(localX-sx)<=5)mode='start';
+    else if(Math.abs(localX-ex)<=5)mode='end';
+    else if(fi>0&&Math.abs(localX-fiX)<=5){mode='fadeIn';fadeOffset=0}
+    else if(fo>0&&Math.abs(localX-foX)<=5){mode='fadeOut';fadeOffset=0}
+    else mode='seek';
+    if(mode==='seek'){stopAudition();seekDragging=true}
+
+    cv.setPointerCapture(e.pointerId);
+    handleMove(e.clientX);
+  });
+
+  function handleMove(px){
+    if(!mode||!scrubberBuf)return;
+    const dur=scrubberBuf.duration||1,minSpan=getClipMinSpan(dur),maxSpan=getClipMaxSpan(dur),t=xToSec(px);
+    const span=Math.max(0.1,clipEnd-clipStart);
+    if(mode==='seek'){playhead=t;drawWaveform();return}
+    if(mode==='fadeIn'){
+      const nextFi=Number(clamp(xToSec(px+fadeOffset)-clipStart,0,Math.min(30,span)).toFixed(1));
+      $('#fadeIn').value=nextFi;
+      if(nextFi>0){$('#fadeInOn').checked=true;$('#fadeIn').disabled=false}
+      drawWaveform();
+      return;
+    }
+    if(mode==='fadeOut'){
+      const nextFo=Number(clamp(clipEnd-xToSec(px+fadeOffset),0,Math.min(30,span)).toFixed(1));
+      $('#fadeOut').value=nextFo;
+      if(nextFo>0){$('#fadeOutOn').checked=true;$('#fadeOut').disabled=false}
+      drawWaveform();
+      return;
+    }
+    if(mode==='start'){clipStart=clamp(t,0,clipEnd-minSpan);if(clipEnd-clipStart>maxSpan)clipEnd=clipStart+maxSpan;syncClipInputsAndDuration(false);triggerScrubAudio(clipStart)}
+    else if(mode==='end'){clipEnd=clamp(t,clipStart+minSpan,dur);if(clipEnd-clipStart>maxSpan)clipStart=clipEnd-maxSpan;syncClipInputsAndDuration(false);triggerScrubAudio(Math.max(clipStart,clipEnd-1.8))}
+
+  }
+
+  cv.addEventListener('pointermove',e=>{if(mode)handleMove(e.clientX)});
+  const end=e=>{
+    if(!mode)return;
+    const prevMode=mode;mode=null;
+    try{cv.releasePointerCapture(e.pointerId)}catch(_){}
+    if(prevMode==='seek'){seekDragging=false;if(wasPlaying)startAudition(playhead,false);else drawWaveform();return}
+    if(auditionPlaying&&prevMode!=='fadeIn'&&prevMode!=='fadeOut'){
+      clearTimeout(scrubThrottleTimer);scrubThrottleTimer=null;
+      clearTimeout(scrubSettleTimer);scrubSettleTimer=null;
+      startAudition(clipStart,false);
+    }
+    scheduleSave();
+  };
+  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+  window.addEventListener('resize',drawWaveform);
+})();
+
+function activateScrubber(buf,key,resetWindow){
+  stopAudition();scrubberBuf=buf;scrubberKey=key;scrubberPeaks=computePeaks(buf,100);
+  const dur=buf.duration||30;
+  if(resetWindow){clipStart=0;clipEnd=Math.min(dur,Math.max(8,Math.min(180,+$('#duration').value||20)));playhead=0}
+  else{clipStart=clamp(clipStart,0,Math.max(0,dur-getClipMinSpan(dur)));clipEnd=clamp(clipEnd,clipStart+getClipMinSpan(dur),dur)}
+  $('#scrubberBox').classList.remove('hide');const requestedDuration=$('#duration').value;syncClipInputsAndDuration(false);if(resetWindow)$('#duration').value=requestedDuration;
+}
+let previewLoadToken=0;
+async function ensurePreviewScrubber(){
+  if($('#asrc').value!=='preview'||selected===null||!tracks[selected]?.preview){if($('#asrc').value==='preview')$('#scrubberBox').classList.add('hide');return}
+  const url=tracks[selected].preview,key='preview:'+url;
+  if(scrubberKey===key&&scrubberBuf){$('#scrubberBox').classList.remove('hide');drawWaveform();return}
+  const tok=++previewLoadToken;
+  try{
+    let buf=previewCache.get(url);
+    if(!buf){const r=await fetch(url);if(!r.ok)throw 0;const ctx=ensureFxAudio();if(!ctx)throw 0;buf=await ctx.decodeAudioData(await r.arrayBuffer());previewCache.set(url,buf)}
+    if(tok!==previewLoadToken||$('#asrc').value!=='preview'||tracks[selected]?.preview!==url)return;
+    activateScrubber(buf,key,true);
+  }catch(e){
+    if(tok===previewLoadToken&&$('#asrc').value==='preview'){scrubberBuf=null;scrubberKey='';$('#scrubberBox').classList.add('hide');$('#ainfo').textContent=`looping preview of "${tracks[selected].name}" (waveform unavailable for this host).`}
+  }
+}
+$('#afile').onchange=async e=>{
+  stopAudition();localAudioBuf=null;
+  if($('#asrc').value==='file'){scrubberBuf=null;scrubberKey='';$('#scrubberBox').classList.add('hide')}
+  const f=e.target.files[0];$('#afileName').textContent=f?f.name:'';scheduleLivePreview();if(!f)return;
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    auditionCtx=auditionCtx||new AC();
+    const buf=await auditionCtx.decodeAudioData(await f.arrayBuffer());
+    if($('#afile').files[0]!==f)return;
+    localAudioBuf=buf;if($('#asrc').value==='file')activateScrubber(buf,'file:'+f.name+':'+f.size,true);
+  }catch(err){}
+};
+
+/* ---------- Scroll-Triggered 25ms Terminal Cascade Observer ---------- */
+let trackScrollObserver=null;
+function observeTrackCascade(){
+  if(trackScrollObserver){trackScrollObserver.disconnect();trackScrollObserver=null}
+  const rows=[...document.querySelectorAll('#tracks .track.track-enter')];
+  if(!rows.length)return;
+  if(!('IntersectionObserver' in window)){
+    rows.forEach((r,idx)=>{r.style.setProperty('--row-delay',(Math.min(idx,24)*25)+'ms');r.classList.add('in-view')});
+    return;
+  }
+  let batchIdx=0,batchTimer=null;
+  trackScrollObserver=new IntersectionObserver(entries=>{
+    entries.forEach(entry=>{
+      if(!entry.isIntersecting)return;
+      const el=entry.target;
+      trackScrollObserver.unobserve(el);
+      const delay=Math.min(batchIdx++,24)*25;
+      el.style.setProperty('--row-delay',delay+'ms');
+      el.classList.add('in-view');
+      clearTimeout(batchTimer);
+      batchTimer=setTimeout(()=>{batchIdx=0},80);
+    });
+  },{threshold:0.06,rootMargin:'0px 0px -12px 0px'});
+  rows.forEach(r=>trackScrollObserver.observe(r));
+}
+
+/* ---------- Album, Tracklist & Sort ---------- */
+let prevAvgStr='', displayedAvgVal=null, avgCountRaf=null;
+async function setAlbum(title,artist,year,arts,list,my,opts={}){
+  const mid=roundStep(scaleMax/2,ratingStep,scaleMax);
+  if(coverObjUrl){URL.revokeObjectURL(coverObjUrl);coverObjUrl=''}
+  origCover=null;stopAudition();prevAvgStr='';displayedAvgVal=null;hasExported=false;ratingsDirty=false;clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;saveState('');
+  album={title,artist,year:year||'',releaseDate:opts.releaseDate||'',artUrls:arts.filter(Boolean),img:null};
+  tracks=list.map(t=>({...t,rating:opts.preserveRatings?roundStep(t.rating,ratingStep,scaleMax):mid}));
+  selected=(typeof opts.selectedIdx==='number'&&tracks[opts.selectedIdx])?opts.selectedIdx:null;
+  lastPreviewIdx=null;player.stopAll();player.idx=null;setArmAngle(ARM_PARK);setVinylSpinning(false);
+  if(typeof resetSleeveFace==='function')resetSleeveFace();
+  renderBackCover(title,artist,year,list);
+  $('#at').textContent=title;$('#aa').textContent=[artist,year].filter(Boolean).join(' · ');
+  $('#cf').value='';$('#cfName').textContent='';$('#cfReset').classList.add('hide');applyCoverState(null);
+  $('#album').classList.remove('hide');['#vid','#photoPreview','#dl','#shareRow','#cv'].forEach(s=>$(s).classList.add('hide'));$('#vs').textContent='';
+  updateSavePrompt();renderTracks(false,true);syncAudioUI();scheduleLivePreview();
+  lockActiveNav('#album');
+  const headerH=document.querySelector('.topbar')?.offsetHeight||0;
+  const targetTop=$('#album').getBoundingClientRect().top+window.scrollY-headerH;
+  window.scrollTo({top:Math.max(0,targetTop),behavior:'smooth'});
+  if(arts.length){
+    const c=await loadCover(arts);if(my!==loadId)return;
+    if(c){
+      origCover=c;applyCoverState(c);
+      if(typeof triggerSleeveGlint==='function')triggerSleeveGlint();
+    }
+  }
+}
+
+function setTrackSort(mode){
+  if(trackSortMode===mode)return;
+  trackSortMode=mode;
+  $('#sortTracklist').classList.toggle('on',trackSortMode==='tracklist');
+  $('#sortScore').classList.toggle('on',trackSortMode==='score');
+  renderTracks(false,true);
+}
+$('#sortTracklist').onclick=()=>setTrackSort('tracklist');
+$('#sortScore').onclick=()=>setTrackSort('score');
+
+function setScale(nextScale){
+  if(nextScale===scaleMax)return;
+  const ratio=nextScale/scaleMax;scaleMax=nextScale;
+  tracks.forEach(t=>{t.rating=roundStep(t.rating*ratio,ratingStep,scaleMax)});
+  $('#scale10').classList.toggle('on',scaleMax===10);$('#scale5').classList.toggle('on',scaleMax===5);
+  $('#scaleHead').textContent=`0–${scaleMax}`;renderTracks(true,false);scheduleSave();scheduleLivePreview();
+}
+function setStep(nextStep){
+  if(nextStep===ratingStep)return;
+  ratingStep=nextStep;tracks.forEach(t=>{t.rating=roundStep(t.rating,ratingStep,scaleMax)});
+  $('#step05').classList.toggle('on',ratingStep===0.5);$('#step01').classList.toggle('on',ratingStep===0.1);
+  renderTracks(true,false);scheduleSave();scheduleLivePreview();
+}
+$('#scale10').onclick=()=>setScale(10);$('#scale5').onclick=()=>setScale(5);
+$('#step05').onclick=()=>setStep(0.5);$('#step01').onclick=()=>setStep(0.1);
+
+/* ---------- Odometer Roll on Average Score (vertical digit reels, no bounce) ---------- */
+const ODO_BASE_MS=380, ODO_STEP_MS=80;
+const ODO_REEL=Array.from({length:10},(_,d)=>`<span>${d}</span>`).join('');
+function renderAvgDisplay(val,animateRoll){
+  const str=val.toFixed(2);
+  const host=$('#avg');
+  const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let b=host.querySelector('b.odo');
+  const fresh=!b||prevAvgStr===''||b.querySelectorAll('.odo-strip').length!==str.replace('.','').length;
+  // New album (or digit count changed): build reels at 0 and roll up to the value
+  const rollIn=fresh&&!reduce&&(animateRoll||prevAvgStr==='');
+
+  if(fresh){
+    let digitsLeft=str.replace('.','').length;
+    const cols=[...str].map(ch=>{
+      if(ch==='.')return '<span class="odo-dot" aria-hidden="true">.</span>';
+      digitsLeft--;   // 0 for the right-most digit
+      const ms=ODO_BASE_MS+digitsLeft*ODO_STEP_MS;
+      return `<span class="odo-col" aria-hidden="true"><span class="odo-strip" style="--odo-ms:${ms}ms">${ODO_REEL}</span></span>`;
+    }).join('');
+    host.innerHTML=`<b class="odo" role="img">${cols}</b><span class="odo-max"></span>`;
+    b=host.querySelector('b.odo');
+  }
+
+  const digits=str.replace('.','');
+  const strips=b.querySelectorAll('.odo-strip');
+  const place=()=>strips.forEach((el,i)=>{el.style.transform=`translateY(-${(+digits[i])*10}%)`});
+
+  if(rollIn||(!fresh&&animateRoll&&!reduce)){
+    if(fresh)void b.offsetWidth;   // commit the 0 position so the first roll transitions
+    place();
+  }else{
+    b.classList.add('odo-instant');
+    place();
+    void b.offsetWidth;
+    b.classList.remove('odo-instant');
+  }
+
+  b.style.color=ratingColor(val,scaleMax);
+  b.setAttribute('aria-label',str);
+  const mx=host.querySelector('.odo-max'),mxTxt=' / '+scaleMax;
+  if(mx.textContent!==mxTxt)mx.textContent=mxTxt;
+  prevAvgStr=str;
+}
+
+function updAvg(animateRoll=true){
+  const target=tracks.reduce((s,t)=>s+t.rating,0)/(tracks.length||1);
+  displayedAvgVal=target;
+  renderAvgDisplay(target,animateRoll);
+  return target;
+}
+
+/* Score-sort: re-order rows live (CSS `order`, so the slider being dragged is never removed from the DOM)
+   and glide every row from its old spot to its new one (FLIP). The row that moved gets a short glow. */
+function reorderTracksLive(movedIdx){
+  const wrap=$('#tracks');if(!wrap)return;
+  const rows=[...wrap.querySelectorAll('.track')];if(rows.length<2)return;
+  const first=new Map(rows.map(r=>[r,r.getBoundingClientRect().top]));
+  const sorted=[...rows].sort((a,b)=>(tracks[+b.dataset.i].rating-tracks[+a.dataset.i].rating)||(+a.dataset.i-+b.dataset.i));
+  let changed=false;
+  sorted.forEach((r,pos)=>{if(r.style.order!==String(pos)){r.style.order=String(pos);changed=true}});
+  if(!changed)return;
+  const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(reduce||!rows[0].animate)return;
+  rows.forEach(r=>{
+    const dy=first.get(r)-r.getBoundingClientRect().top;
+    if(Math.abs(dy)<1)return;
+    r.animate([{transform:`translateY(${dy}px)`},{transform:'translateY(0)'}],{duration:360,easing:'cubic-bezier(.22,1,.36,1)'});
+    if(+r.dataset.i===movedIdx){
+      const col=r.style.getPropertyValue('--score-col')||'#fff';
+      r.style.position='relative';r.style.zIndex='3';
+      const a=r.animate([
+        {boxShadow:`inset 3px 0 0 0 ${col}, inset 0 0 28px -8px ${col}`},
+        {boxShadow:`inset 3px 0 0 0 transparent, inset 0 0 28px -8px transparent`}
+      ],{duration:750,easing:'ease-out'});
+      a.onfinish=a.oncancel=()=>{r.style.position='';r.style.zIndex=''};
+    }
+  });
+}
+function applyTrackRating(row,idx,val,syncScoreInput=true){
+  if(tracks[idx].rating!==val)ratingsDirty=true;
+  tracks[idx].rating=val;const col=ratingColor(val,scaleMax),pct=(val/scaleMax)*100;
+  row.style.setProperty('--score-col',col);row.style.setProperty('--pct',pct+'%');
+  const r=row.querySelector('input[type=range]'),s=row.querySelector('.score-in');
+  if(r)r.value=val.toFixed(1);if(syncScoreInput&&s)s.value=val.toFixed(1);
+  updAvg(true);scheduleSave();scheduleLivePreview();
+  if(syncScoreInput&&trackSortMode==='score')reorderTracksLive(idx);   // typing waits until the field is committed
+}
+function renderTracks(animateAvgRoll=false,cascadeEntrance=false){
+  const items=tracks.map((t,i)=>({t,i}));
+  if(trackSortMode==='score'){
+    items.sort((a,b)=>b.t.rating-a.t.rating||a.i-b.i);
+  }
+  $('#tracks').innerHTML=items.map(({t,i})=>{
+    const sel=selected===i,isPlaying=player.playing&&player.idx===i,col=ratingColor(t.rating,scaleMax),pct=(t.rating/scaleMax)*100;
+    return `<div class="track${sel?' sel':''}${cascadeEntrance?' track-enter':''}" data-i="${i}" style="--score-col:${col};--pct:${pct}%">
+      <span class="n">${String(i+1).padStart(2,'0')}</span>
+      <span class="track-title">${esc(t.name)}</span>
+      <button class="pick ${sel?'on':''}" data-i="${i}" aria-pressed="${sel}" aria-label="Use ${esc(t.name)} as soundtrack">${sel?'<span class="eq"><i></i><i></i><i></i></span>':'♫'}</button>
+      ${t.preview?`<button class="play ${isPlaying?'on':''}" data-i="${i}" aria-label="Preview ${esc(t.name)}">${isPlaying?'❚❚':'▶'}</button>`:'<span class="dim" style="text-align:center">-</span>'}
+      <div class="slider-wrap">
+        <input type="range" min="0" max="${scaleMax}" step="${ratingStep}" value="${t.rating.toFixed(1)}" data-i="${i}" aria-label="Rating for ${esc(t.name)}">
+        <div class="nudge-pair">
+          <button type="button" class="nudge" data-i="${i}" data-d="-1" aria-label="Decrease rating for ${esc(t.name)}">−</button>
+          <button type="button" class="nudge" data-i="${i}" data-d="1" aria-label="Increase rating for ${esc(t.name)}">+</button>
+        </div>
+      </div>
+      <input type="text" inputmode="decimal" class="score-in" value="${t.rating.toFixed(1)}" data-i="${i}" aria-label="Score for ${esc(t.name)}">
+    </div>`;
+  }).join('');
+  if(cascadeEntrance)observeTrackCascade();
+  updAvg(animateAvgRoll);
+}
+function updatePlayButtons(){
+  document.querySelectorAll('.play').forEach(btn=>{const idx=+btn.dataset.i,active=player.playing&&player.idx===idx;btn.textContent=active?'❚❚':'▶';btn.classList.toggle('on',!!active)});
+}
+function playTrackPreview(idx){
+  const t=tracks[idx];if(!t||!t.preview)return;
+  if(player.idx===idx){
+    if(player.playing){player.pause();updatePlayButtons();setArmAngle(ARM_PARK);setVinylSpinning(false,t.name,true);return}
+    player.resume();updatePlayButtons();
+    const prog=clamp(player.getTime()/(player.duration||30),0,1);
+    setArmAngle(ARM_REST+prog*(ARM_END-ARM_REST));
+    setVinylSpinning(true,t.name);return;
+  }
+  player.start(idx);updatePlayButtons();setArmAngle(ARM_REST);setVinylSpinning(true,t.name);
+}
+function toggleVinylPlayback(){
+  if(player.playing){player.pause();updatePlayButtons();setArmAngle(ARM_PARK);setVinylSpinning(false,tracks[lastPreviewIdx]?.name,true);return}
+  if(lastPreviewIdx!==null&&tracks[lastPreviewIdx]?.preview){playTrackPreview(lastPreviewIdx);return}
+  if(selected!==null&&tracks[selected]?.preview){playTrackPreview(selected);return}
+  const first=tracks.findIndex(t=>t.preview);if(first!==-1)playTrackPreview(first);
+}
+
+document.addEventListener('keydown',e=>{
+  if($('#rankerView').classList.contains('hide')||$('#album').classList.contains('hide')||!tracks.length)return;
+  const ae=document.activeElement,tag=ae?ae.tagName:'',type=ae&&ae.type?ae.type:'';
+  if(e.code==='Space'){
+    if(tag==='TEXTAREA'||tag==='SELECT'||tag==='BUTTON'||tag==='A'||ae?.id==='sleeveHit')return;
+    if(tag==='INPUT'&&type!=='range')return;
+    e.preventDefault();toggleVinylPlayback();return;
+  }
+  if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+    const isScoreIn=ae&&ae.classList&&ae.classList.contains('score-in'),isTrackRange=ae&&type==='range'&&ae.closest('#tracks');
+    if(!isScoreIn&&!isTrackRange&&ae!==document.body)return;
+    e.preventDefault();
+    const dir=e.key==='ArrowDown'?1:-1,rows=[...document.querySelectorAll('#tracks .track')].sort((a,b)=>(+a.style.order||0)-(+b.style.order||0));if(!rows.length)return;
+    const curRow=ae?.closest?.('.track');let idx=curRow?rows.indexOf(curRow):(dir>0?-1:0);
+    idx=clamp(idx+dir,0,rows.length-1);
+    const target=rows[idx].querySelector(isScoreIn?'.score-in':'input[type=range]');if(target)target.focus({preventScroll:false});
+  }
+});
+
+$('#tracks').addEventListener('input',e=>{
+  if(e.target.type==='range'){applyTrackRating(e.target.closest('.track'),+e.target.dataset.i,roundStep(+e.target.value,ratingStep,scaleMax),true);return}
+  if(e.target.classList.contains('score-in')){
+    const raw=e.target.value.trim().replace(',','.');if(raw===''||raw==='.')return;
+    const n=Number(raw);if(!Number.isFinite(n))return;
+    applyTrackRating(e.target.closest('.track'),+e.target.dataset.i,roundStep(n,ratingStep,scaleMax),false);
+  }
+});
+$('#tracks').addEventListener('focusin',e=>{if(e.target.classList.contains('score-in'))e.target.select()});
+$('#tracks').addEventListener('focusout',e=>{
+  if(!e.target.classList.contains('score-in'))return;
+  const i=+e.target.dataset.i,raw=e.target.value.trim().replace(',','.'),n=Number(raw);
+  applyTrackRating(e.target.closest('.track'),i,(raw!==''&&Number.isFinite(n))?roundStep(n,ratingStep,scaleMax):tracks[i].rating,true);
+});
+$('#tracks').addEventListener('keydown',e=>{if(e.target.classList.contains('score-in')&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
+$('#tracks').addEventListener('click',e=>{
+  const n=e.target.closest('.nudge');
+  if(n){
+    const i=+n.dataset.i;
+    applyTrackRating(n.closest('.track'),i,roundStep(tracks[i].rating+(+n.dataset.d)*ratingStep,ratingStep,scaleMax),true);
+    return;
+  }
+  const p=e.target.closest('.pick');
+  if(p){const i=+p.dataset.i;selected=selected===i?null:i;renderTracks(false,false);if(selected!==null&&$('#asrc').value==='none'&&tracks[selected].preview)$('#asrc').value='preview';syncAudioUI();scheduleSave();scheduleLivePreview();return}
+  const b=e.target.closest('.play');if(b)playTrackPreview(+b.dataset.i);
+});
+
+function syncAudioUI(){
+  const v=$('#asrc').value;$('#afileWrap').classList.toggle('hide',v!=='file');
+  $('#fadeIn').disabled=!$('#fadeInOn').checked;$('#fadeOut').disabled=!$('#fadeOutOn').checked;
+  const fadeNote=($('#fadeInOn').checked||$('#fadeOutOn').checked)?'with audio fades':'without fades';
+  if(v==='none'){stopAudition();scrubberBuf=null;scrubberKey='';$('#scrubberBox').classList.add('hide');$('#ainfo').textContent='silent output.'}
+  else if(v==='preview'){
+    $('#ainfo').textContent=selected===null?'select a ♫ track above first.':`looping preview of "${tracks[selected].name}" ${fadeNote}.`;
+    if(selected!==null&&tracks[selected]?.preview)ensurePreviewScrubber();else{stopAudition();scrubberBuf=null;scrubberKey='';$('#scrubberBox').classList.add('hide')}
+  }else{
+    $('#ainfo').textContent=`select audio file; scrub start & end ${fadeNote}.`;
+    const f=$('#afile').files[0];if(localAudioBuf&&f)activateScrubber(localAudioBuf,'file:'+f.name+':'+f.size,false);else{stopAudition();scrubberBuf=null;scrubberKey='';$('#scrubberBox').classList.add('hide')}
+  }
+}
+$('#asrc').onchange=()=>{syncAudioUI();scheduleLivePreview()};
+$('#fadeInOn').onchange=()=>{syncAudioUI();drawWaveform()};$('#fadeOutOn').onchange=()=>{syncAudioUI();drawWaveform()};
+$('#fadeIn').oninput=drawWaveform;$('#fadeOut').oninput=drawWaveform;
+
+/* ---------- Canvas Rendering & Live Preview (0.45s Intro Fade-In + Animated Count-Up Bars) ---------- */
+const INTRO=0.45,OUTRO=4.5,CFONT='"JetBrains Mono","IBM Plex Mono","SF Mono",ui-monospace,monospace';
+const ease=x=>1-Math.pow(1-x,3);
+/* Title lines for renders: wraps, and if the title is longer than maxLines the last line ends with an ellipsis */
+function titleLines(ctx,text,w,maxLines){
+  const lines=wrap(ctx,text,w);
+  if(lines.length<=maxLines)return lines.map(l=>fit(ctx,l,w));
+  const head=lines.slice(0,maxLines-1).map(l=>fit(ctx,l,w));
+  return head.concat(fit(ctx,lines.slice(maxLines-1).join(' '),w).replace(/\s+…$/,'…'));
+}
+/* "7 June 2024" when the full date is known, otherwise just the year */
+function releaseLabel(){
+  const rd=album.releaseDate;
+  if(rd){const d=new Date(rd);if(!isNaN(d))return d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})}
+  return album.year||'';
+}
+/* Picks the biggest font size at which the title fits in w within the allowed number of lines; falls back to an ellipsis */
+function fitTitle(ctx,title,w,sizes,maxLines,lhFactor){
+  for(let k=0;k<sizes.length;k++){
+    ctx.font=`600 ${sizes[k]}px ${CFONT}`;
+    const lines=wrap(ctx,title,w);
+    if(lines.length<=maxLines[k]&&lines.every(l=>ctx.measureText(l).width<=w))return{size:sizes[k],lh:Math.round(sizes[k]*lhFactor),lines};
+  }
+  const k=sizes.length-1;ctx.font=`600 ${sizes[k]}px ${CFONT}`;
+  return{size:sizes[k],lh:Math.round(sizes[k]*lhFactor),lines:titleLines(ctx,title,w,maxLines[k])};
+}
+function fit(ctx,text,w){if(ctx.measureText(text).width<=w)return text;while(text.length>1&&ctx.measureText(text+'…').width>w)text=text.slice(0,-1);return text+'…'}
+function wrap(ctx,text,w){const words=text.split(' '),lines=[];let l='';for(const wd of words){const t=l?l+' '+wd:wd;if(ctx.measureText(t).width>w&&l){lines.push(l);l=wd}else l=t}lines.push(l);return lines}
+function rrect(ctx,x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else{r=Math.min(r,w/2,h/2);ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}}
+function eqBars(ctx,x,base,t,col,outline){
+  for(let k=0;k<3;k++){const h=Math.round(5+13*Math.abs(Math.sin(t*6+k*1.7)));if(outline){ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(x+k*7-1,base-h-1,6,h+2)}ctx.fillStyle=col;ctx.fillRect(x+k*7,base-h,4,h)}
+}
+
+/* Near-perfect score badge alignment with purple color */
+function effectiveBadgeAvg(avg,maxScale){
+  const normVal=((Number(avg)||0)/(maxScale||10))*10;
+  if(normVal>=9.92)return maxScale;
+  if(avg>=maxScale)return maxScale;
+  const maxNonPerfect=Number((maxScale-0.1).toFixed(1));
+  return Math.min(avg,maxNonPerfect);
+}
+
+function ratingColor(value,max=10){
+  const score=Math.max(0,Math.min(10,((Number(value)||0)/(max||10))*10));
+  /* 0 = pure red (#ff0000) -> 9 = pure green (#00ff00) -> 10 = purple */
+  const stops=[{v:0,h:0,s:100,l:50},{v:2,h:10,s:100,l:50},{v:3,h:22,s:100,l:50},{v:4,h:34,s:100,l:50},{v:5,h:46,s:100,l:50},{v:6,h:60,s:100,l:50},{v:7,h:82,s:100,l:50},{v:8,h:102,s:100,l:50},{v:9,h:120,s:100,l:50},{v:10,h:276,s:100,l:58}];
+  let a=stops[0],b=stops[stops.length-1];
+  for(let i=0;i<stops.length-1;i++){if(score>=stops[i].v&&score<=stops[i+1].v){a=stops[i];b=stops[i+1];break}}
+  const f=b.v===a.v?0:(score-a.v)/(b.v-a.v);
+  return `hsl(${Math.round(a.h+(b.h-a.h)*f)} ${Math.round(a.s+(b.s-a.s)*f)}% ${Math.round(a.l+(b.l-a.l)*f)}%)`;
+}
+const RES_OPTIONS=[
+  {id:'720p',label:'720p',scale:2/3},
+  {id:'1080p',label:'1080p',scale:1},
+  {id:'1440p',label:'1440p',scale:4/3},
+  {id:'2160p',label:'2160p',scale:2}
+];
+function getResScale(res){return RES_OPTIONS.find(r=>r.id===res)?.scale||1}
+function getAspectDims(aspect,res='1080p'){
+  const base=aspect==='portrait'?{W:1080,H:1920}:(aspect==='square'?{W:1080,H:1080}:{W:1920,H:1080});
+  const s=getResScale(res);
+  return{W:Math.round(base.W*s),H:Math.round(base.H*s)};
+}
+function getTheme(bgStyle,bgCustom){
+  if(bgStyle==='light')return{bg:'#fff',text:'#000',muted:'#555',panel:'#f3f3f3',rowBg:'#ececec',rowNum:'#777',border:'#d4d4d4',badgeCut:'#fff',emptyBg:'#eee'};
+  if(bgStyle==='paper')return{bg:'#f4efe6',text:'#161412',muted:'#6b655c',panel:'#ebe4d8',rowBg:'#e6dfd1',rowNum:'#7a7369',border:'#d0c8b8',badgeCut:'#f4efe6',emptyBg:'#e6dfd1'};
+  if(bgStyle==='blur')return{bg:'#000',text:'#fff',muted:'#c8c8c8',panel:'rgba(10,10,10,0.78)',rowBg:'rgba(17,17,17,0.72)',rowNum:'#8a8a8a',border:'rgba(255,255,255,0.18)',badgeCut:'#000',emptyBg:'#111'};
+  if(bgStyle==='custom'){
+    const hex=(bgCustom||'#121a24').replace('#',''),lum=(0.299*(parseInt(hex.slice(0,2),16)||0)+0.587*(parseInt(hex.slice(2,4),16)||0)+0.114*(parseInt(hex.slice(4,6),16)||0))/255;
+    if(lum>0.58)return{bg:'#'+hex,text:'#111',muted:'rgba(0,0,0,0.62)',panel:'rgba(0,0,0,0.06)',rowBg:'rgba(0,0,0,0.08)',rowNum:'rgba(0,0,0,0.48)',border:'rgba(0,0,0,0.2)',badgeCut:'#'+hex,emptyBg:'rgba(0,0,0,0.08)'};
+    return{bg:'#'+hex,text:'#fff',muted:'rgba(255,255,255,0.68)',panel:'rgba(0,0,0,0.34)',rowBg:'rgba(255,255,255,0.09)',rowNum:'rgba(255,255,255,0.5)',border:'rgba(255,255,255,0.18)',badgeCut:'#'+hex,emptyBg:'rgba(255,255,255,0.08)'};
+  }
+  return{bg:'#000',text:'#fff',muted:'#8a8a8a',panel:'#0a0a0a',rowBg:'#111',rowNum:'#5a5a5a',border:'#1f1f1f',badgeCut:'#000',emptyBg:'#111'};
+}
+
+let vinylCache={key:'',canvas:null};
+function getVinylSprite(resScale=1){
+  const S=resScale>1?1120:560,k=`${coverVersion}|${S}`;if(vinylCache.key===k&&vinylCache.canvas)return vinylCache.canvas;
+  const C=S/2,R=Math.round(S*274/560),c=document.createElement('canvas');c.width=S;c.height=S;
+  const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  g.save();g.beginPath();g.arc(C,C,R,0,Math.PI*2);g.clip();g.fillStyle='#080808';g.fillRect(0,0,S,S);
+  for(const [a0,a1,alpha] of [[0.35,0.62,0.12],[0.95,1.25,0.06],[3.55,3.88,0.10],[4.15,4.45,0.05]]){
+    g.beginPath();g.moveTo(C,C);g.arc(C,C,R,a0,a1);g.closePath();g.fillStyle=`rgba(255,255,255,${alpha})`;g.fill();
+  }
+  const rings=[0.36,0.41,0.47,0.53,0.59,0.66,0.73,0.80,0.87,0.94];
+  for(let idx=0;idx<rings.length;idx++){g.beginPath();g.arc(C,C,R*rings[idx],0,Math.PI*2);g.strokeStyle=idx%2===0?'rgba(255,255,255,0.13)':'rgba(255,255,255,0.07)';g.lineWidth=1.5*(S/560);g.stroke()}
+  g.restore();
+  const LR=Math.round(R*0.355);
+  g.save();g.beginPath();g.arc(C,C,LR,0,Math.PI*2);g.clip();
+  if(album.img)g.drawImage(album.img,C-LR,C-LR,LR*2,LR*2);
+  else{g.fillStyle='#111';g.fillRect(C-LR,C-LR,LR*2,LR*2);g.fillStyle='#fff';g.font=`600 ${Math.round(LR*0.75)}px ${CFONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText('♪',C,C+2)}
+  g.restore();
+  const SR=Math.round(R*0.055);
+  g.beginPath();g.arc(C,C,SR,0,Math.PI*2);g.fillStyle='#000';g.fill();
+  vinylCache={key:k,canvas:c};return c;
+}
+
+let blurCache={key:'',canvas:null};
+function getBlurBg(W,H){
+  if(!album.img)return null;
+  const k=`${coverVersion}|${W}x${H}`;if(blurCache.key===k&&blurCache.canvas)return blurCache.canvas;
+  const c=document.createElement('canvas');c.width=W;c.height=H;
+  const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,W,H);
+  const iw=album.img.naturalWidth||album.img.width||1000,ih=album.img.naturalHeight||album.img.height||1000;
+  const scale=Math.max(W/iw,H/ih)*1.18,dw=iw*scale,dh=ih*scale,dx=(W-dw)/2,dy=(H-dh)/2;
+  const tiny=document.createElement('canvas');tiny.width=28;tiny.height=28;
+  const tg=tiny.getContext('2d');tg.imageSmoothingEnabled=true;tg.imageSmoothingQuality='high';tg.drawImage(album.img,0,0,28,28);
+  const blurPx=Math.max(24,Math.round(46*(Math.min(W,H)/1080)));
+  g.save();if('filter' in g)g.filter=`blur(${blurPx}px) brightness(0.55) saturate(1.25)`;g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  g.drawImage(tiny,dx,dy,dw,dh);g.restore();
+  g.fillStyle='rgba(0,0,0,0.44)';g.fillRect(0,0,W,H);
+  blurCache={key:k,canvas:c};return c;
+}
+
+function drawSpinningVinyl(ctx,t,vinyl,cx,cy,cs,vx,vy,vr){
+  if(!vinyl)return;
+  ctx.save();ctx.translate(vx,vy);ctx.rotate((t/1.8)*Math.PI*2);ctx.drawImage(vinyl,-vr,-vr,vr*2,vr*2);ctx.restore();
+  const sh=ctx.createLinearGradient(cx+cs,0,cx+cs+14,0);sh.addColorStop(0,'rgba(0,0,0,0.68)');sh.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=sh;ctx.fillRect(cx+cs,cy,14,cs);
+}
+
+/* Borderless Cover Render */
+function drawCover(ctx,cx,cy,cs,theme){
+  if(album.img)ctx.drawImage(album.img,cx,cy,cs,cs);
+  else{
+    ctx.fillStyle=theme.emptyBg;ctx.fillRect(cx,cy,cs,cs);
+    ctx.fillStyle=theme.muted;ctx.font=`600 ${Math.round(cs*.26)}px ${CFONT}`;ctx.textAlign='center';
+    ctx.fillText('♪',cx+cs/2,cy+cs/2+cs*.09);ctx.textAlign='left';
+  }
+}
+
+/* White text with a bold black outline (matches the average badge) so it stays readable on any bar colour */
+function outlinedText(ctx,txt,x,y,fs){
+  ctx.save();ctx.lineJoin='round';ctx.miterLimit=2;ctx.lineWidth=Math.max(3,fs*.17);ctx.strokeStyle='rgba(0,0,0,.8)';
+  ctx.strokeText(txt,x,y);ctx.restore();ctx.fillText(txt,x,y);
+}
+
+/* Clean Render Typography with Animated Score Count-Up Bars */
+function drawRankedList(ctx,t,ranked,o,per,intro,cfg,theme){
+  const n=ranked.length,total=n*per,finalT=intro+total,{lx,lw,top,avail,maxRh}=cfg,rh=Math.min(maxRh,avail/n),fs=Math.max(12,Math.floor(rh*.42));
+  /* Each row takes ~0.5-1.1s (was ~0.15-0.55s) and rows overlap like a waterfall; the last row (#1) lands exactly at finalT */
+  const dur=Math.min(total*.85,clamp(per*2.4,.5,1.1)),stag=n>1?(total-dur)/(n-1):0;
+  const sstep=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+  for(let i=0;i<n;i++){
+    const start=intro+(n-1-i)*stag,p=clamp((t-start)/dur,0,1);
+    const y=Math.round(top+i*rh),rowH=Math.round(top+(i+1)*rh)-y;
+    ctx.fillStyle=theme.rowBg;rrect(ctx,lx,y+2,lw,rowH-4,0);ctx.fill();
+    ctx.fillStyle=theme.rowNum;ctx.font=`600 ${fs}px ${CFONT}`;ctx.fillText('#'+(i+1),lx+12,y+rowH/2+fs*.35);
+    if(p<=0)continue;
+    const e=ease(p),it=ranked[i],isSel=o.sel!==null&&it.i===o.sel;
+    const animVal=p>=1?it.rating:it.rating*e;                 // the number, the bar width and the bar colour all follow this one value
+    ctx.font=`600 ${fs}px ${CFONT}`;
+    const scoreW=ctx.measureText(it.rating.toFixed(1)).width,barW=lw-Math.max(92,scoreW+34);
+    const finalFill=Math.round(barW*it.rating/o.maxScale),fillW=p>=1?finalFill:Math.round(barW*animVal/o.maxScale);
+    if(fillW>=1){ctx.fillStyle=ratingColor(animVal,o.maxScale);rrect(ctx,lx,y+2,fillW,rowH-4,0);ctx.fill()}
+    /* text is revealed by the bar's leading edge; the part of a label that sits past the end of the bar follows in the last stretch */
+    const clipW=Math.min(lw,fillW+(lw-finalFill)*sstep((e-.55)/.45));
+    ctx.save();ctx.beginPath();ctx.rect(lx,y,clipW,rowH);ctx.clip();
+    ctx.fillStyle='#fff';ctx.font=`600 ${fs}px ${CFONT}`;
+    outlinedText(ctx,'#'+(i+1),lx+12,y+rowH/2+fs*.35,fs);
+    const textX=lx+12+fs*2.8,maxTextW=Math.max(40,(lx+barW)-textX-(isSel?32:8)),trackLabel=fit(ctx,it.name,maxTextW);
+    outlinedText(ctx,trackLabel,textX,y+rowH/2+fs*.35,fs);
+    ctx.restore();
+    /* score counts up in step with the bar */
+    ctx.save();ctx.globalAlpha=sstep((e-.15)/.3);
+    ctx.fillStyle='#fff';ctx.font=`600 ${fs}px ${CFONT}`;
+    ctx.textAlign='right';outlinedText(ctx,animVal.toFixed(1),lx+lw-14,y+rowH/2+fs*.35,fs);ctx.textAlign='left';
+    if(isSel)eqBars(ctx,Math.round(lx+lw-24-scoreW-24),Math.round(y+rowH/2+7),t,'#fff',false);
+    ctx.restore();
+  }
+  return finalT;
+}
+
+/* Final Average Badge (preserves outline & near-perfect alignment) */
+function drawBadge(ctx,t,finalT,avg,maxScale,bx,by,maxR,numSize,lblSize,theme){
+  if(t<finalT)return;
+  const effAvg=effectiveBadgeAvg(avg,maxScale);
+  const p=ease(Math.min(1,(t-finalT)/.6)),v=effAvg*ease(Math.min(1,(t-finalT)/1.1)),r=maxR*p;
+  ctx.fillStyle=ratingColor(v,maxScale);ctx.beginPath();ctx.arc(bx,by,r,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=theme.badgeCut;ctx.lineWidth=6;ctx.stroke();
+  if(p>.7){
+    ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.75)';ctx.fillStyle='#fff';ctx.font=`600 ${numSize}px ${CFONT}`;
+    ctx.strokeText(v.toFixed(1),bx,by+numSize*.22);ctx.fillText(v.toFixed(1),bx,by+numSize*.22);
+    ctx.font=`400 ${lblSize}px ${CFONT}`;const lbl=maxScale===5?'out of 5':'average';
+    ctx.strokeText(lbl,bx,by+numSize*.22+lblSize*1.4);ctx.fillText(lbl,bx,by+numSize*.22+lblSize*1.4);ctx.textAlign='left';
+  }
+}
+
+function drawBackground(ctx,W,H,o,theme){ctx.fillStyle=theme.bg;ctx.fillRect(0,0,W,H);if(o.bgStyle==='blur'&&o.blurBg)ctx.drawImage(o.blurBg,0,0,W,H)}
+function drawNowPlayingBox(ctx,x,y,w,h,t,np,theme,labelFs,titleFs){
+  ctx.fillStyle=theme.panel;ctx.fillRect(x,y,w,h);ctx.strokeStyle=theme.border;ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
+  eqBars(ctx,x+24,y+h-18,t,theme.text,false);
+  ctx.fillStyle=theme.muted;ctx.font=`400 ${labelFs}px ${CFONT}`;ctx.fillText('now playing',x+56,y+Math.round(h*0.4));
+  ctx.fillStyle=theme.text;ctx.font=`600 ${titleFs}px ${CFONT}`;ctx.fillText(fit(ctx,np,w-84),x+56,y+Math.round(h*0.77));
+}
+function draw(ctx,t,ranked,o,per,intro){
+  const theme=getTheme(o.bgStyle,o.bgCustom);
+  const res=o.res||'1080p';
+  const {W:fullW,H:fullH}=o.overrideDims||getAspectDims(o.aspect,res);
+  const introAlpha=intro>0?clamp(t/intro,0,1):1;
+
+  ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.lineJoin='round';ctx.miterLimit=2;ctx.textAlign='left';
+  drawBackground(ctx,fullW,fullH,o,theme);
+
+  ctx.save();
+  if(introAlpha<1)ctx.globalAlpha=ease(introAlpha);
+
+  if(o.aspect==='portrait'){
+    const W=1080,H=1920;ctx.scale(fullW/W,fullH/H);
+    const cx=56,cy=140,rightSafe=175,colW=W-cx-rightSafe,cs=o.vinyl?224:240;
+    let tx=cx+cs+42,bx=cx+colW-64,by=cy+cs-24,bR=58,bNum=34;
+    if(o.vinyl){const vr=109,vx=cx+cs-84+vr,vy=cy+cs/2;drawSpinningVinyl(ctx,t,o.vinyl,cx,cy,cs,vx,vy,vr);tx=vx+vr+30;bx=cx+colW-56;by=cy+cs-20;bR=54;bNum=32}
+    drawCover(ctx,cx,cy,cs,theme);
+    const tw=cx+colW-tx,aw=Math.max(200,tw-120);ctx.fillStyle=theme.text;ctx.font=`600 40px ${CFONT}`;
+    const T=fitTitle(ctx,album.title,tw,[40,34,30],[2,3,3],1.2),lines=T.lines;ctx.font=`600 ${T.size}px ${CFONT}`;lines.forEach((l,i)=>ctx.fillText(l,tx,cy+52+i*T.lh));
+    ctx.fillStyle=theme.muted;ctx.font=`400 26px ${CFONT}`;ctx.fillText(fit(ctx,album.artist,aw),tx,cy+52+lines.length*T.lh+8);
+    const rel=releaseLabel();if(rel){ctx.font=`400 22px ${CFONT}`;ctx.fillText(fit(ctx,rel,aw),tx,cy+52+lines.length*T.lh+42)}
+    const top=420,finalT=drawRankedList(ctx,t,ranked,o,per,intro,{lx:cx,lw:colW,top,avail:1610-top,maxRh:82,slideDx:260},theme);
+    drawBadge(ctx,t,finalT,o.avg,o.maxScale,bx,by,bR,bNum,14,theme);
+    ctx.restore();
+    return;
+  }
+  if(o.aspect==='square'){
+    const W=1080,H=1080;ctx.scale(fullW/W,fullH/H);
+    const cx=48,cy=44,colW=W-cx*2,cs=o.vinyl?188:204;let tx=cx+cs+34;
+    if(o.vinyl){const vr=91,vx=cx+cs-70+vr,vy=cy+cs/2;drawSpinningVinyl(ctx,t,o.vinyl,cx,cy,cs,vx,vy,vr);tx=vx+vr+28}
+    drawCover(ctx,cx,cy,cs,theme);
+    const tw=Math.max(200,cx+colW-tx-116);ctx.fillStyle=theme.text;ctx.font=`600 34px ${CFONT}`;
+    const T=fitTitle(ctx,album.title,tw,[34,29,26],[2,3,3],1.235),lines=T.lines;ctx.font=`600 ${T.size}px ${CFONT}`;lines.forEach((l,i)=>ctx.fillText(l,tx,cy+46+i*T.lh));
+    ctx.fillStyle=theme.muted;ctx.font=`400 22px ${CFONT}`;ctx.fillText(fit(ctx,album.artist,tw),tx,cy+46+lines.length*T.lh+6);
+    const rel=releaseLabel();if(rel){ctx.font=`400 19px ${CFONT}`;ctx.fillText(fit(ctx,rel,tw),tx,cy+46+lines.length*T.lh+34)}
+    const top=cy+cs+22,finalT=drawRankedList(ctx,t,ranked,o,per,intro,{lx:cx,lw:colW,top,avail:(H-36)-top,maxRh:64,slideDx:240},theme);
+    drawBadge(ctx,t,finalT,o.avg,o.maxScale,cx+colW-50,cy+cs-36,48,28,12,theme);
+    ctx.restore();
+    return;
+  }
+  const W=1280,H=720;ctx.scale(fullW/W,fullH/H);
+  const cx=o.vinyl?44:60,cy=o.vinyl?54:60,cs=o.vinyl?276:340,colW=o.vinyl?440:430;
+  if(o.vinyl){const vr=134,vx=cx+cs-104+vr,vy=cy+cs/2;drawSpinningVinyl(ctx,t,o.vinyl,cx,cy,cs,vx,vy,vr)}
+  drawCover(ctx,cx,cy,cs,theme);
+  const bg=o.vinyl?{x:cx+colW-60,y:cy+cs-16,r:62}:{x:cx+cs-18,y:cy+cs-18,r:74};   // average badge circle
+  const baseTop=o.vinyl?cy+cs+64:cy+cs+44,rel=releaseLabel(),bottomLimit=H-24;
+  ctx.font=`400 20px ${CFONT}`;const artistTxt=fit(ctx,album.artist,colW);
+  /* try the largest title size first; shrink / allow a 3rd line only when the title needs it. If the block would run
+     under the average badge it is dropped below the badge, and a size is only accepted if it still fits on the canvas. */
+  const place=(sz,ml,force)=>{
+    const lh=Math.round(sz*1.27);ctx.font=`600 ${sz}px ${CFONT}`;
+    let lines=wrap(ctx,album.title,colW);
+    if(!(lines.length<=ml&&lines.every(l=>ctx.measureText(l).width<=colW))){if(!force)return null;lines=titleLines(ctx,album.title,colW,ml)}
+    let textW=Math.max(...lines.map(l=>ctx.measureText(l).width));
+    ctx.font=`400 20px ${CFONT}`;textW=Math.max(textW,ctx.measureText(artistTxt).width);
+    ctx.font=`400 17px ${CFONT}`;if(rel)textW=Math.max(textW,ctx.measureText(rel).width);
+    const blockH=lines.length*lh+(rel?34:12);let titleTop=baseTop;
+    if(cx+textW>bg.x-bg.r-10&&titleTop-sz*.85<bg.y+bg.r+10&&titleTop+blockH>bg.y-bg.r-10)titleTop=bg.y+bg.r+14+sz*.85;
+    return{sz,lh,lines,titleTop,bottom:titleTop+blockH};
+  };
+  let L=null;
+  for(const [sz,ml] of [[30,2],[27,2],[27,3],[24,3],[24,4],[21,4]]){L=place(sz,ml,false);if(L&&L.bottom<=bottomLimit)break;L=null}
+  if(!L)L=place(21,4,true);
+  ctx.fillStyle=theme.text;ctx.font=`600 ${L.sz}px ${CFONT}`;L.lines.forEach((l,i)=>ctx.fillText(l,cx,L.titleTop+i*L.lh));
+  ctx.fillStyle=theme.muted;ctx.font=`400 20px ${CFONT}`;ctx.fillText(artistTxt,cx,L.titleTop+L.lines.length*L.lh+4);
+  if(rel){ctx.font=`400 17px ${CFONT}`;ctx.fillText(rel,cx,L.titleTop+L.lines.length*L.lh+30)}
+  const finalT=drawRankedList(ctx,t,ranked,o,per,intro,{lx:520,lw:720,top:50,avail:620,maxRh:64,slideDx:260},theme);
+  drawBadge(ctx,t,finalT,o.avg,o.maxScale,o.vinyl?cx+colW-60:cx+cs-18,o.vinyl?cy+cs-16:cy+cs-18,o.vinyl?62:74,o.vinyl?36:44,o.vinyl?15:16,theme);
+  ctx.restore();
+}
+
+function buildRenderConfig(forPhoto){
+  const aspect=$('#aspect').value,res=$('#resolution').value||'1080p',resScale=getResScale(res),{W,H}=getAspectDims(aspect,res),bgStyle=$('#bgStyle').value,bgCustom=$('#bgCustom').value,useVinyl=$('#vinylOpt').checked,src=$('#asrc').value;
+  let npName='',selIdx=null;
+  if(!forPhoto){
+    if(src==='preview'&&selected!==null&&tracks[selected]){npName=tracks[selected].name;selIdx=selected}
+    else if(src==='file'&&$('#afile').files[0])npName=$('#afile').files[0].name.replace(/\.[^.]+$/,'');
+  }
+  return{aspect,res,W,H,o:{np:npName,sel:selIdx,avg:tracks.reduce((s,t)=>s+t.rating,0)/(tracks.length||1),aspect,res,maxScale:scaleMax,vinyl:useVinyl?getVinylSprite(resScale):null,bgStyle,bgCustom,blurBg:bgStyle==='blur'?getBlurBg(W,H):null}};
+}
+let liveTimer=null;
+function scheduleLivePreview(){clearTimeout(liveTimer);liveTimer=setTimeout(renderLivePreview,35)}
+function renderLivePreview(){
+  if(!tracks.length||$('#album').classList.contains('hide'))return;
+  const ranked=tracks.map((t,i)=>({...t,i})).sort((a,b)=>b.rating-a.rating||a.i-b.i),cfg=buildRenderConfig(false);
+  const cv=$('#liveCv'),ctx=cv.getContext('2d',{alpha:false})||cv.getContext('2d');
+  if(cv.width!==cfg.W||cv.height!==cfg.H){cv.width=cfg.W;cv.height=cfg.H}
+  $('#liveDim').textContent=`${cfg.W} × ${cfg.H}`;
+  const per=0.5;draw(ctx,INTRO+ranked.length*per+1.2,ranked,cfg.o,per,INTRO);
+}
+function syncExportUI(){
+  const aspect=$('#aspect').value,resSel=$('#resolution');
+  if(resSel){
+    for(const opt of resSel.options){
+      const meta=RES_OPTIONS.find(r=>r.id===opt.value);
+      if(meta){
+        const {W,H}=getAspectDims(aspect,meta.id);
+        opt.textContent=`${meta.label} - ${W} × ${H}`;
+      }
+    }
+  }
+  $('#bgCustom').classList.toggle('hide',$('#bgStyle').value!=='custom');
+}
+$('#aspect').onchange=()=>{syncExportUI();scheduleSave();scheduleLivePreview()};
+$('#resolution').onchange=()=>{scheduleSave();scheduleLivePreview()};
+$('#bgStyle').onchange=()=>{syncExportUI();scheduleSave();scheduleLivePreview()};
+$('#bgCustom').oninput=()=>{scheduleSave();scheduleLivePreview()};
+$('#vinylOpt').onchange=()=>{scheduleSave();scheduleLivePreview()};
+$('#duration').onchange=()=>{if(scrubberBuf)syncClipInputsAndDuration(true);scheduleSave()};
+
+/* ---------- Export Pipeline (WebCodecs MP4 + MediaRecorder Fallback + PNG) ---------- */
+async function getAudioBuffer(actx){
+  const src=$('#asrc').value;if(src==='none')return null;
+  if(src==='preview'){
+    if(selected===null||!tracks[selected]||!tracks[selected].preview)throw new Error('select a track with a preview using ♫ first.');
+    let buf=previewCache.get(tracks[selected].preview);
+    if(!buf){
+      let r;try{r=await fetch(tracks[selected].preview);if(!r.ok)throw 0}catch(e){throw new Error('browser blocked preview download; choose a local audio file instead.')}
+      buf=await actx.decodeAudioData(await r.arrayBuffer());previewCache.set(tracks[selected].preview,buf);
+    }
+    const useClip=scrubberBuf===buf;return{buf,off:useClip?clipStart:0,end:useClip?clipEnd:buf.duration};
+  }
+  if(localAudioBuf)return{buf:localAudioBuf,off:clamp(clipStart,0,Math.max(0,localAudioBuf.duration-0.5)),end:clamp(clipEnd,0.5,localAudioBuf.duration)};
+  const f=$('#afile').files[0];if(!f)throw new Error('select an audio file first.');
+  const buf=await actx.decodeAudioData(await f.arrayBuffer());return{buf,off:0,end:buf.duration};
+}
+function scheduleAudioFades(gainParam,now,total,fadeIn,fadeOut){
+  let fi=Math.max(0,fadeIn),fo=Math.max(0,fadeOut);
+  if(fi+fo>total&&fi+fo>0){const s=total/(fi+fo);fi*=s;fo*=s}
+  const foStart=now+total-fo,end=now+total;
+  if(fi>0){gainParam.setValueAtTime(0,now);gainParam.linearRampToValueAtTime(1,now+fi)}else gainParam.setValueAtTime(1,now);
+  if(fo>0){if(foStart>now+fi)gainParam.setValueAtTime(1,foStart);gainParam.linearRampToValueAtTime(0,end)}
+}
+
+let muxerLoaded=false;
+function loadMp4Muxer(){
+  if(muxerLoaded||window.Mp4Muxer){muxerLoaded=true;return Promise.resolve(true)}
+  return new Promise(res=>{
+    const s=document.createElement('script'),to=setTimeout(()=>res(false),6000);
+    s.src='https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.min.js';
+    s.onload=()=>{clearTimeout(to);muxerLoaded=true;res(!!window.Mp4Muxer)};s.onerror=()=>{clearTimeout(to);res(false)};
+    document.head.appendChild(s);
+  });
+}
+function createBgWorker(){
+  const url=URL.createObjectURL(new Blob(['onmessage=e=>{if(e.data==="tick")setTimeout(()=>postMessage("tick"),0);else if(typeof e.data==="number")setInterval(()=>postMessage("loop"),e.data);};'],{type:'application/javascript'}));
+  const w=new Worker(url);
+  return{w,yieldOnce:()=>new Promise(res=>{const h=ev=>{if(ev.data==='tick'){w.removeEventListener('message',h);res()}};w.addEventListener('message',h);w.postMessage('tick')}),close:()=>{w.terminate();URL.revokeObjectURL(url)}};
+}
+
+async function encodeFastMp4(ranked,o,per,intro,total,A,fadeIn,fadeOut,shareOpts=null){
+  const hasMux=await loadMp4Muxer();if(!hasMux||typeof VideoEncoder!=='function'||typeof VideoFrame!=='function')return null;
+  const res=shareOpts?.resolution||o.res||'1080p';
+  const baseDims=getAspectDims(o.aspect,res);
+  let W=baseDims.W,H=baseDims.H;
+  if(shareOpts?.maxDim){
+    const sc=Math.min(1,shareOpts.maxDim/Math.max(W,H));
+    W=Math.max(2,Math.round((W*sc)/2)*2);
+    H=Math.max(2,Math.round((H*sc)/2)*2);
+  }
+  const renderO=shareOpts?{...o,overrideDims:{W,H}}:o;
+  let vCfg=null;
+  const fps=shareOpts?.fps||(isMobile?30:60);
+  const baseBitrate=res==='2160p'?55_000_000:(res==='1440p'?35_000_000:(res==='720p'?10_000_000:20_000_000));
+  const vBitrate=shareOpts?.vBitrate||(isMobile?Math.round(baseBitrate*0.6):baseBitrate);
+  for(const codec of ['avc1.640034','avc1.640033','avc1.640032','avc1.64002A','avc1.4d4034','avc1.4d4033','avc1.4d4032','avc1.4d402A','avc1.42E034','avc1.42E033','avc1.42E02A','avc1.42E028']){
+    const cfg={codec,width:W,height:H,bitrate:vBitrate,framerate:fps,avc:{format:'avc'},...(shareOpts?{bitrateMode:'constant',latencyMode:'quality'}:{})};
+    try{const sup=await VideoEncoder.isConfigSupported(cfg);if(sup&&sup.supported){vCfg=cfg;break}}catch(e){}
+    if(shareOpts){delete cfg.bitrateMode;delete cfg.latencyMode;try{const sup=await VideoEncoder.isConfigSupported(cfg);if(sup?.supported){vCfg=cfg;break}}catch(e){}}
+  }
+  if(!vCfg)return null;
+  let aCfg=null,muxAudioCodec='aac',renderedAudio=null;
+  if(A){
+    if(typeof AudioEncoder!=='function'||typeof AudioData!=='function')return null;
+    for(const [codec,muxName] of [['mp4a.40.2','aac'],['opus','opus']]){
+      const cfg={codec,sampleRate:48000,numberOfChannels:2,bitrate:shareOpts?.aBitrate||256_000};
+      try{const sup=await AudioEncoder.isConfigSupported(cfg);if(sup&&sup.supported){aCfg=cfg;muxAudioCodec=muxName;break}}catch(e){}
+    }
+    if(!aCfg)return null;
+    const octx=new OfflineAudioContext(2,Math.ceil(total*48000),48000),srcNode=octx.createBufferSource();
+    srcNode.buffer=A.buf;srcNode.loop=true;srcNode.loopStart=A.off;srcNode.loopEnd=A.end||A.buf.duration;
+    const g=octx.createGain();scheduleAudioFades(g.gain,0,total,fadeIn,fadeOut);
+    srcNode.connect(g);g.connect(octx.destination);srcNode.start(0,A.off);
+    renderedAudio=await octx.startRendering();
+  }
+  const muxer=new window.Mp4Muxer.Muxer({target:new window.Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H,frameRate:fps},...(aCfg?{audio:{codec:muxAudioCodec,numberOfChannels:2,sampleRate:48000}}:{}),fastStart:'in-memory',firstTimestampBehavior:'offset'});
+  let encErr=null;
+  const venc=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>{encErr=e}});venc.configure(vCfg);
+  let aenc=null;if(aCfg){aenc=new AudioEncoder({output:(c,m)=>muxer.addAudioChunk(c,m),error:e=>{encErr=e}});aenc.configure(aCfg)}
+  const renderCv=typeof OffscreenCanvas==='function'?new OffscreenCanvas(W,H):document.createElement('canvas');renderCv.width=W;renderCv.height=H;
+  const ctx=renderCv.getContext('2d',{alpha:false})||renderCv.getContext('2d'),bg=createBgWorker();
+  try{
+    if(aenc&&renderedAudio){
+      const L=renderedAudio.getChannelData(0),R=renderedAudio.getChannelData(1),totalSamples=renderedAudio.length,chunkSize=4096;
+      for(let pos=0;pos<totalSamples;pos+=chunkSize){
+        if(encErr)throw encErr;while(aenc.encodeQueueSize>8)await bg.yieldOnce();
+        const n=Math.min(chunkSize,totalSamples-pos),data=new Float32Array(n*2);
+        data.set(L.subarray(pos,pos+n),0);data.set(R.subarray(pos,pos+n),n);
+        const ad=new AudioData({format:'f32-planar',sampleRate:48000,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round((pos/48000)*1e6),data});
+        aenc.encode(ad);ad.close();
+      }
+      await aenc.flush();
+    }
+    const totalFrames=Math.round(total*fps),frameDur=Math.round(1e6/fps);
+    for(let i=0;i<totalFrames;i++){
+      if(encErr)throw encErr;while(venc.encodeQueueSize>6)await bg.yieldOnce();
+      draw(ctx,Math.min(i/fps,total),ranked,renderO,per,intro);
+      const vf=new VideoFrame(renderCv,{timestamp:Math.round((i*1e6)/fps),duration:frameDur});
+      venc.encode(vf,{keyFrame:i%(fps*2)===0});vf.close();if(!shareOpts?.silentProgress)$('#pg').value=(i+1)/totalFrames;await bg.yieldOnce();
+    }
+    await venc.flush();if(encErr)throw encErr;muxer.finalize();
+    return new Blob([muxer.target.buffer],{type:'video/mp4'});
+  }finally{try{venc.close()}catch(e){}if(aenc)try{aenc.close()}catch(e){}bg.close();renderCv.width=1;renderCv.height=1;renderedAudio=null}
+}
+
+function createRecorder(stream,types,hasAudio,res='1080p'){
+  const supported=types.filter(t=>MediaRecorder.isTypeSupported(t));
+  const mult=res==='2160p'?2.4:(res==='1440p'?1.6:(res==='720p'?0.55:1));
+  const bpsTiers=(isMobile?[12e6,8e6]:[24e6,16e6,12e6]).map(b=>Math.round(b*mult));
+  for(const t of supported){
+    for(const vbps of bpsTiers){
+      for(const opts of [{mimeType:t,videoBitsPerSecond:vbps,...(hasAudio?{audioBitsPerSecond:256000}:{}),videoBitrateMode:'variable',videoKeyFrameIntervalDuration:2000},{mimeType:t,videoBitsPerSecond:vbps,...(hasAudio?{audioBitsPerSecond:256000}:{})}]){
+        try{return{rec:new MediaRecorder(stream,opts),mime:t}}catch(e){}
+      }
+    }
+    try{return{rec:new MediaRecorder(stream,{mimeType:t}),mime:t}}catch(e){}
+  }
+  try{const r=new MediaRecorder(stream,{videoBitsPerSecond:bpsTiers[0],...(hasAudio?{audioBitsPerSecond:256000}:{})});return{rec:r,mime:r.mimeType||'video/webm'}}catch(e){}
+  try{const r=new MediaRecorder(stream);return{rec:r,mime:r.mimeType||'video/webm'}}catch(e){}
+  return null;
+}
+function setExportBusy(busy){$('#go').disabled=busy;$('#goPhoto').disabled=busy;$('#saveRankingBtn').disabled=busy;$('#saveOnExport').disabled=busy}
+
+function scrollToPreviewEl(el){
+  if(!el)return;
+  requestAnimationFrame(()=>{
+    const headerH=document.querySelector('.topbar')?.offsetHeight||0;
+    const rect=el.getBoundingClientRect();
+    const targetTop=rect.top+window.scrollY-headerH-16;
+    window.scrollTo({top:Math.max(0,targetTop),behavior:'smooth'});
+  });
+}
+
+function onExportSuccess(){
+  hasExported=true;
+  autoSaveActive=$('#saveOnExport').checked;
+  if(autoSaveActive)scheduleSave(true);
+  else saveState('export ready — ranking not automatically saved');
+  updateSavePrompt();
+}
+
+/* ---------- Share links for photos and videos ---------- */
+let lastSharePreview=null;
+let lastShareBlob=null,lastSharePosterBlob=null,lastShareType='image',lastShareMime='image/jpeg',lastShareDims={w:1920,h:1080},lastShareUrl='';
+function resetShareState(){
+  lastSharePreview=null;lastShareUrl='';lastShareBlob=null;lastSharePosterBlob=null;lastShareType='image';lastShareMime='image/jpeg';
+  $('#shareMsg').textContent='';
+}
+/* Smaller JPEG copy for sharing (chat apps like WhatsApp skip previews for big images) */
+async function makeShareJpeg(src){
+  const sc=Math.min(1,1400/Math.max(src.width,src.height));
+  const c=document.createElement('canvas');c.width=Math.round(src.width*sc);c.height=Math.round(src.height*sc);
+  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(src,0,0,c.width,c.height);
+  let blob=null;
+  for(const q of [.88,.8,.7,.6]){blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(blob&&blob.size<=300*1024)break}
+  return {blob,w:c.width,h:c.height};
+}
+/* Dedicated social card: metadata stays visible even when chat apps omit descriptions. */
+async function makeSocialCard(){
+  const c=document.createElement('canvas');c.width=1200;c.height=630;
+  const g=c.getContext('2d');g.imageSmoothingQuality='high';
+  const bgStyle=$('#bgStyle').value,bgCustom=$('#bgCustom').value;
+  const theme=getTheme(bgStyle,bgCustom);
+  drawBackground(g,1200,630,{bgStyle,blurBg:bgStyle==='blur'?getBlurBg(1200,630):null},theme);
+  drawCover(g,64,70,490,theme);
+  const x=610,w=526;
+  const T=fitTitle(g,album.title||'Album ranking',w,[48,42,36],[2,3,3],1.2);
+  g.fillStyle=theme.text;g.font=`600 ${T.size}px ${CFONT}`;
+  T.lines.forEach((l,i)=>g.fillText(l,x,160+i*T.lh));
+  const y=160+(T.lines.length-1)*T.lh;
+  g.fillStyle=theme.muted;g.font=`400 30px ${CFONT}`;
+  g.fillText(fit(g,album.artist||'',w),x,y+54);
+  g.font=`400 24px ${CFONT}`;g.fillText(fit(g,releaseLabel(),w),x,y+94);
+  const avg=tracks.reduce((a,t)=>a+t.rating,0)/Math.max(1,tracks.length);
+  drawBadge(g,2,0,avg,scaleMax,x+70,480,65,36,16,theme);
+  return new Promise(r=>c.toBlob(r,'image/jpeg',.9));
+}
+/* Poster thumbnail + compact MP4 copy so Discord/WhatsApp embed videos reliably without exceeding Worker upload caps */
+async function prepareVideoShare(ranked,cfg,per,intro,total,A,fadeIn,fadeOut,rawBlob,rawMime,known60=false){
+  resetShareState();
+  lastShareType='video';
+  try{lastSharePreview=await makeSocialCard()}catch(e){}
+  const posterCv=document.createElement('canvas');
+  const pSc=Math.min(1,1280/Math.max(cfg.W,cfg.H));
+  posterCv.width=Math.round(cfg.W*pSc);posterCv.height=Math.round(cfg.H*pSc);
+  const pCtx=posterCv.getContext('2d',{alpha:false})||posterCv.getContext('2d');
+  draw(pCtx,intro+ranked.length*per+1.2,ranked,{...cfg.o,overrideDims:{W:posterCv.width,H:posterCv.height}},per,intro);
+  try{const sh=await makeShareJpeg(posterCv);lastSharePosterBlob=sh.blob}catch(e){}
+
+  const targetBytes=18_000_000, hardLimit=20*1024*1024;
+  const aBitrate=128_000;
+  const dims=getAspectDims(cfg.aspect,'1080p');
+  let bitrate=Math.max(100_000,Math.min(40_000_000,Math.floor(targetBytes*8/total-(A?aBitrate:0))));
+  let best=null;
+  // Reuse the original only when its dimensions and frame rate match the share target.
+  if(rawMime==='video/mp4' && cfg.W===dims.W && cfg.H===dims.H && known60 && rawBlob.size<=hardLimit) best=rawBlob;
+  for(let attempt=0;attempt<4;attempt++){
+    $('#vs').textContent=`preparing 1080p 60 fps share (attempt ${attempt+1}/4)...`;
+    if(best && best.size>=targetBytes*.9)break;
+    try{
+      const mp4=await encodeFastMp4(ranked,cfg.o,per,intro,total,A,fadeIn,fadeOut,{resolution:'1080p',fps:60,vBitrate:bitrate,aBitrate,silentProgress:false});
+      if(!mp4)break;
+      if(mp4.size<=hardLimit && (!best||mp4.size>best.size))best=mp4;
+      if(mp4.size>=targetBytes*.9 && mp4.size<=hardLimit)break;
+      const next=Math.max(50_000,Math.min(40_000_000,Math.floor(bitrate*Math.min(2,targetBytes/mp4.size*.98))));
+      if(Math.abs(next-bitrate)<bitrate*.05)break;
+      bitrate=next;
+    }catch(e){console.warn('Share encoding failed',e);break}
+  }
+  if(best){lastShareBlob=best;lastShareMime='video/mp4';lastShareDims={w:dims.W,h:dims.H};return;}
+  // Do not silently substitute a low-resolution or oversized video.
+  $('#shareMsg').textContent='1080p 60 fps sharing unavailable; try a shorter video or a browser with H.264 WebCodecs support.';
+  $('#shareRow').classList.remove('hide');
+
+}
+$('#shareBtn').onclick=async()=>{
+  const msg=$('#shareMsg'),btn=$('#shareBtn');
+  if(!lastShareBlob){if(lastShareType!=='video')msg.textContent='make a photo or video first.';return}
+  if(!SHARE_ENDPOINT){msg.textContent='sharing is not set up yet: put your share worker URL in SHARE_ENDPOINT (see SHARE_SETUP.md).';return}
+  if(lastShareBlob.size>20*1024*1024){msg.textContent=`video is too large to share (${(lastShareBlob.size/1048576).toFixed(1)} MB); try a shorter duration.`;return}
+  btn.disabled=true;
+  try{
+    if(!lastShareUrl){
+      msg.textContent=lastShareType==='video'?'uploading video...':'uploading...';
+      const avg=tracks.length?tracks.reduce((a,t)=>a+t.rating,0)/tracks.length:0;
+      const q=new URLSearchParams({title:album.title||'',artist:album.artist||'',year:album.year||'',releaseDate:album.releaseDate||'',avg:avg.toFixed(1),max:String(scaleMax),w:lastShareDims.w,h:lastShareDims.h,type:lastShareType});
+      const headers={};if(SHARE_TOKEN)headers['X-Share-Token']=SHARE_TOKEN;
+      let body;
+      if(lastShareType==='video'||lastSharePreview){
+        const fd=new FormData();
+        fd.append('file',lastShareBlob,lastShareType==='image'?'ranking.jpg':lastShareMime.includes('webm')?'ranking.webm':'ranking.mp4');
+        if(lastSharePreview)fd.append('preview',lastSharePreview,'preview.jpg');
+        if(lastSharePosterBlob)fd.append('poster',lastSharePosterBlob,'poster.jpg');
+        body=fd;
+      }else{
+        headers['Content-Type']='image/jpeg';
+        body=lastShareBlob;
+      }
+      const r=await fetch(SHARE_ENDPOINT.replace(/\/$/,'')+'/upload?'+q,{method:'POST',headers,body});
+      if(!r.ok){
+        const mb=(lastShareBlob.size/1048576).toFixed(1);
+        if(lastShareType==='video'&&(r.status===400||r.status===415))throw new Error('worker only accepts photos right now — update your Cloudflare Worker for video embeds');
+        throw new Error(r.status===413?`file too large (${mb} MB) — try a shorter duration or raise MAX_BYTES in your Worker`:r.status===401?'wrong share token':'server said '+r.status);
+      }
+      const d=await r.json();if(!d.url)throw new Error('unexpected response');lastShareUrl=d.url;
+    }
+    let copied=false;try{await navigator.clipboard.writeText(lastShareUrl);copied=true}catch(e){}
+    msg.textContent=(copied?'link copied: ':'copy this link: ')+lastShareUrl;
+  }catch(e){msg.textContent='could not create the link ('+(e.message||'network error')+').'}
+  finally{btn.disabled=false}
+};
+
+$('#goPhoto').onclick=async()=>{
+  if(!tracks.length){$('#vs').textContent='load an album first.';return}
+  setExportBusy(true);$('#vs').textContent='rendering photo...';
+  if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,400))]);
+  const ranked=tracks.map((t,i)=>({...t,i})).sort((a,b)=>b.rating-a.rating||a.i-b.i),cfg=buildRenderConfig(true),per=0.5;
+  const cv=$('#cv'),ctx=cv.getContext('2d',{alpha:false})||cv.getContext('2d');cv.width=cfg.W;cv.height=cfg.H;
+  ['#vid','#photoPreview','#dl','#shareRow','#pg','#cv'].forEach(s=>$(s).classList.add('hide'));
+  try{
+    draw(ctx,INTRO+ranked.length*per+1.2,ranked,cfg.o,per,INTRO);
+    const blob=await new Promise((res,rej)=>{try{cv.toBlob(b=>b?res(b):rej(new Error('could not create image.')),'image/png')}catch(err){rej(err)}});
+    if(lastPhotoUrl)URL.revokeObjectURL(lastPhotoUrl);lastPhotoUrl=URL.createObjectURL(blob);
+    const imgEl=$('#photoPreview');
+    imgEl.onload=()=>scrollToPreviewEl(imgEl);
+    imgEl.src=lastPhotoUrl;imgEl.classList.remove('hide');
+    if(imgEl.complete)scrollToPreviewEl(imgEl);
+    const a=$('#dl');a.href=lastPhotoUrl;a.download=(album.title||'ranking').replace(/[^\w\- ]+/g,'')+'-'+cfg.aspect+'-'+cfg.res+'-ranking.png';a.textContent='download .png';a.classList.remove('hide');
+    $('#vs').textContent='photo ready.';
+    resetShareState();
+    try{const sh=await makeShareJpeg(cv);lastShareBlob=sh.blob;lastShareDims={w:sh.w,h:sh.h};lastSharePreview=await makeSocialCard()}catch(e){}
+    if(lastShareBlob)$('#shareRow').classList.remove('hide');
+    onExportSuccess();
+  }catch(err){$('#vs').textContent='could not export photo ('+(err.message||'cover blocked by CORS; use replace cover')+').'}
+  finally{setExportBusy(false)}
+};
+
+$('#go').onclick=async()=>{
+  if(!tracks.length){$('#vs').textContent='load an album first.';return}
+  if(player.playing){player.pause();updatePlayButtons();setArmAngle(ARM_PARK);setVinylSpinning(false,tracks[lastPreviewIdx]?.name,lastPreviewIdx!==null)}
+  stopAudition();setExportBusy(true);$('#vs').textContent='preparing...';
+  if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,400))]);
+  const ranked=tracks.map((t,i)=>({...t,i})).sort((a,b)=>b.rating-a.rating||a.i-b.i);
+  const requested=Math.max(8,Math.min(180,+$('#duration').value||20));$('#duration').value=requested;
+  const total=requested,intro=total<INTRO+OUTRO+2?Math.min(INTRO,total*.22):INTRO,outro=total<INTRO+OUTRO+2?Math.min(OUTRO,total*.32):OUTRO;
+  const per=Math.max(.02,(total-intro-outro)/Math.max(1,ranked.length)),cfg=buildRenderConfig(false),src=$('#asrc').value;
+  const fadeIn=$('#fadeInOn').checked?Math.max(0,+$('#fadeIn').value||0):0,fadeOut=$('#fadeOutOn').checked?Math.max(0,+$('#fadeOut').value||0):0;
+  let actx=null,A=null;
+  try{if(src!=='none'){actx=new(window.AudioContext||window.webkitAudioContext)();await actx.resume();A=await getAudioBuffer(actx)}}
+  catch(err){if(actx)try{actx.close()}catch(e){}$('#vs').textContent=err.message;setExportBusy(false);return}
+  ['#vid','#photoPreview','#dl','#shareRow','#cv'].forEach(s=>$(s).classList.add('hide'));$('#pg').value=0;$('#pg').classList.remove('hide');
+
+  try{
+    $('#vs').textContent='rendering video...';
+    const mp4Blob=await encodeFastMp4(ranked,cfg.o,per,intro,total,A,fadeIn,fadeOut);
+    if(mp4Blob){
+      if(actx)try{actx.close()}catch(e){}
+      if(lastVidUrl)URL.revokeObjectURL(lastVidUrl);lastVidUrl=URL.createObjectURL(mp4Blob);
+      $('#vid').src=lastVidUrl;$('#vid').classList.remove('hide');
+      const a=$('#dl');a.href=lastVidUrl;a.download=(album.title||'ranking').replace(/[^\w\- ]+/g,'')+'-'+cfg.aspect+'-'+cfg.res+'-ranking.mp4';a.textContent='download .mp4';a.classList.remove('hide');
+      $('#vs').textContent='preparing share link...';
+      await prepareVideoShare(ranked,cfg,per,intro,total,A,fadeIn,fadeOut,mp4Blob,'video/mp4',!isMobile);
+      if(lastShareBlob)$('#shareRow').classList.remove('hide');
+      $('#vs').textContent=lastShareBlob?'done. share: 1080p 60 fps · '+(lastShareBlob.size/1e6).toFixed(1)+' MB':'video ready; high-quality share unavailable.';$('#pg').classList.add('hide');setExportBusy(false);
+      onExportSuccess();scrollToPreviewEl($('#vid'));return;
+    }
+  }catch(err){}
+
+  if(!window.MediaRecorder){if(actx)try{actx.close()}catch(e){}$('#vs').textContent='video export unsupported in this browser.';$('#pg').classList.add('hide');setExportBusy(false);return}
+  const recFps=isMobile?30:60;
+  const cv=$('#cv'),ctx=cv.getContext('2d',{alpha:false})||cv.getContext('2d');cv.width=cfg.W;cv.height=cfg.H;cv.classList.remove('hide');draw(ctx,0,ranked,cfg.o,per,intro);
+  let stream,vTrack=null,manualFrame=false;
+  try{stream=cv.captureStream(0);vTrack=stream.getVideoTracks()[0];manualFrame=typeof vTrack?.requestFrame==='function';if(!manualFrame)stream=cv.captureStream(recFps)}
+  catch(e){try{stream=cv.captureStream(recFps)}catch(err){if(actx)try{actx.close()}catch(_){}$('#vs').textContent='cover blocked recording; use replace cover.';$('#pg').classList.add('hide');cv.classList.add('hide');setExportBusy(false);return}}
+  let dest=null,node=null;
+  if(A){
+    dest=actx.createMediaStreamDestination();node=actx.createBufferSource();node.buffer=A.buf;node.loop=true;node.loopStart=A.off;node.loopEnd=A.end||A.buf.duration;
+    const g=actx.createGain();node._gain=g.gain;node._fadeIn=fadeIn;node._fadeOut=fadeOut;node.connect(g);g.connect(dest);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  }
+  const types=A
+    ?['video/mp4;codecs=avc1.640034,mp4a.40.2','video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4;codecs=avc1.640032,mp4a.40.2','video/mp4;codecs=avc1.64002A,mp4a.40.2','video/mp4;codecs=avc1.4d4034,mp4a.40.2','video/mp4;codecs=avc1.4d4033,mp4a.40.2','video/mp4;codecs=avc1.4d4032,mp4a.40.2','video/mp4;codecs=avc1.4d402A,mp4a.40.2','video/mp4;codecs=avc1.640032,opus','video/mp4;codecs=avc1.64002A,opus','video/mp4;codecs=avc1.4d4032,opus','video/mp4;codecs=avc1.4d402A,opus','video/mp4;codecs=avc1.42E02A,mp4a.40.2','video/mp4;codecs=avc1.4d4028,mp4a.40.2','video/mp4;codecs=avc1.42E028,mp4a.40.2','video/mp4;codecs=avc1,mp4a','video/mp4;codecs=avc1,opus','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+    :['video/mp4;codecs=avc1.640034','video/mp4;codecs=avc1.640033','video/mp4;codecs=avc1.640032','video/mp4;codecs=avc1.64002A','video/mp4;codecs=avc1.4d4034','video/mp4;codecs=avc1.4d4033','video/mp4;codecs=avc1.4d4032','video/mp4;codecs=avc1.4d402A','video/mp4;codecs=avc1.42E02A','video/mp4;codecs=avc1.4d4028','video/mp4;codecs=avc1.42E028','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+  const created=createRecorder(stream,types,!!A,cfg.res),rec=created?.rec||null,mime=created?.mime||'';
+  if(!rec){if(actx)try{actx.close()}catch(e){}$('#vs').textContent='no supported video format.';$('#pg').classList.add('hide');cv.classList.add('hide');setExportBusy(false);return}
+  let finished=false,bg=createBgWorker();
+  const onVis=()=>{if(document.hidden&&!finished)$('#vs').textContent='tab hidden — keep visible if browser pauses canvas.'};
+  document.addEventListener('visibilitychange',onVis);
+  const cleanup=()=>{document.removeEventListener('visibilitychange',onVis);bg.close();if(node)try{node.stop()}catch(e){}if(actx)try{actx.close()}catch(e){}},chunks=[];
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  rec.onerror=e=>{finished=true;cleanup();$('#vs').textContent='recording failed ('+(e.error?.message||'unknown error')+').';$('#pg').classList.add('hide');cv.classList.add('hide');setExportBusy(false)};
+  rec.onstop=()=>{
+    finished=true;cleanup();
+    if(!chunks.length){$('#vs').textContent='no video data recorded.';$('#pg').classList.add('hide');cv.classList.add('hide');setExportBusy(false);return}
+    const baseMime=(mime||'video/webm').split(';')[0],ext=baseMime.includes('mp4')?'mp4':'webm',blob=new Blob(chunks,{type:baseMime});
+    if(lastVidUrl)URL.revokeObjectURL(lastVidUrl);lastVidUrl=URL.createObjectURL(blob);
+    $('#vid').src=lastVidUrl;$('#vid').classList.remove('hide');
+    const a=$('#dl');a.href=lastVidUrl;a.download=(album.title||'ranking').replace(/[^\w\- ]+/g,'')+'-'+cfg.aspect+'-'+cfg.res+'-ranking.'+ext;a.textContent='download .'+ext;a.classList.remove('hide');
+    $('#pg').classList.add('hide');cv.classList.add('hide');
+    prepareVideoShare(ranked,cfg,per,intro,total,A,fadeIn,fadeOut,blob,baseMime).then(()=>{
+      if(lastShareBlob)$('#shareRow').classList.remove('hide');
+      $('#vs').textContent=lastShareBlob?'done. share: 1080p 60 fps · '+(lastShareBlob.size/1e6).toFixed(1)+' MB':'video ready; high-quality share unavailable.';$('#pg').classList.add('hide');
+      setExportBusy(false);
+      onExportSuccess();scrollToPreviewEl($('#vid'));
+    });
+  };
+  let started=false,t0=null;
+  function beginTimeline(){
+    if(started||finished)return;started=true;
+    if(node){
+      try{const now=actx.currentTime;scheduleAudioFades(node._gain,now,total,node._fadeIn,node._fadeOut);node.start(now,A.off)}
+      catch(err){finished=true;if(rec.state==='recording')try{rec.stop()}catch(e){}cleanup();$('#vs').textContent='could not start audio ('+err.message+').';$('#pg').classList.add('hide');cv.classList.add('hide');setExportBusy(false);return}
+    }
+    t0=performance.now();
+    bg.w.onmessage=ev=>{
+      if(ev.data!=='loop'||finished)return;
+      try{
+        const t=(performance.now()-t0)/1000;draw(ctx,Math.min(t,total),ranked,cfg.o,per,intro);
+        if(manualFrame)vTrack.requestFrame();$('#pg').value=Math.min(1,t/total);
+        if(t>=total){bg.w.onmessage=null;setTimeout(()=>{if(!finished&&rec.state==='recording')rec.stop()},60)}
+      }catch(err){finished=true;if(rec.state==='recording')try{rec.stop()}catch(e){}cleanup();$('#vs').textContent='drawing error: '+err.message;$('#pg').classList.add('hide');cv.classList.add('hide');setExportBusy(false)}
+    };
+    bg.w.postMessage(1000/recFps);
+  }
+  rec.onstart=beginTimeline;$('#vs').textContent='recording in real time...';
+  try{rec.start();setTimeout(()=>{if(!started&&!finished)beginTimeline()},1500)}
+  catch(err){finished=true;cleanup();$('#vs').textContent='could not start recording ('+err.message+').';$('#pg').classList.add('hide');cv.classList.add('hide');setExportBusy(false)}
+};
+
+/* ---------- Account Stats Count-Up & Saved Rankings Management ---------- */
+let statsRaf=null;
+function animateAccountStats(items,animate=true){
+  const albumCount=(items||[]).length;
+  let trackCount=0,normSum=0,normCount=0;
+  for(const snap of (items||[])){
+    const maxS=snap.scaleMax===5?5:10;
+    const ts=snap.tracks||[];
+    trackCount+=ts.length;
+    for(const t of ts){
+      normSum+=((Number(t.rating)||0)/maxS)*10;
+      normCount++;
+    }
+  }
+  const avgVal=normCount?(normSum/normCount):0;
+  if(!animate){
+    if(statsRaf)return;   // an entrance count-up is already running: let it finish
+    $('#statAlbumCount').textContent=albumCount;$('#statTrackCount').textContent=trackCount;
+    $('#statAvgScore').textContent=avgVal.toFixed(2);
+    $('#statAvgScore').style.color=normCount?ratingColor(avgVal,10):'var(--text)';
+    return;
+  }
+  if(statsRaf)cancelAnimationFrame(statsRaf);
+  const start=performance.now(),dur=360;
+  function tick(now){
+    const p=clamp((now-start)/dur,0,1);
+    const e=1-Math.pow(1-p,3);
+    $('#statAlbumCount').textContent=Math.round(albumCount*e);
+    $('#statTrackCount').textContent=Math.round(trackCount*e);
+    const curAvg=avgVal*e;
+    $('#statAvgScore').textContent=curAvg.toFixed(2);
+    $('#statAvgScore').style.color=normCount?ratingColor(curAvg,10):'var(--text)';
+    if(p<1)statsRaf=requestAnimationFrame(tick);
+    else statsRaf=null;
+  }
+  statsRaf=requestAnimationFrame(tick);
+}
+
+function mergeHistories(localList,remoteList){
+  const map=new Map();
+  for(const item of [...localList,...remoteList]){
+    if(!item||!item.title)continue;
+    const k=makeAlbumKey(item.title,item.artist);
+    const prev=map.get(k);
+    if(!prev||(item.updatedAt||0)>(prev.updatedAt||0))map.set(k,item);
+  }
+  return [...map.values()].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+}
+
+async function syncAccountRankings(){
+  const sess=getSession();if(!sess)return readStorage(getHistKey('guest'),[]);
+  try{
+    const {data,error}=await authClient.from('rankings').select('data,updated_at').eq('user_id',sess.id);if(error)throw error;
+    if(getSession()?.id!==sess.id)return [];
+    const remote=(data||[]).map(r=>r.data).filter(Boolean);
+    // Only retry explicitly pending writes; do not resurrect remotely deleted albums.
+    const pending=readStorage(getHistKey(sess.id)+'_pending',[]);
+    const remoteMap=new Map(remote.map(r=>[makeAlbumKey(r.title,r.artist),r]));
+    const retry=pending.filter(r=>(r.updatedAt||0)>(remoteMap.get(makeAlbumKey(r.title,r.artist))?.updatedAt||0));
+    if(retry.length)await pushAllRankings(retry,sess.id);
+    const merged=mergeHistories(remote,retry);writeStorage(getHistKey(sess.id),merged);return merged;
+  }catch(e){syncError(e);return readStorage(getHistKey(sess.id),[])}
+}
+async function pushAllRankings(items,expectedId){
+  const sess=getSession();if(!sess||sess.id!==expectedId)throw new Error('Account changed; sign in again.');if(!items.length)return;
+  const pk=getHistKey(sess.id)+'_pending';writeStorage(pk,mergeHistories(readStorage(pk,[]),items));
+  const payload=items.map(snap=>({user_id:sess.id,album_key:makeAlbumKey(snap.title,snap.artist),data:snap,updated_at:new Date(snap.updatedAt||Date.now()).toISOString()}));
+  const {error}=await authClient.from('rankings').upsert(payload,{onConflict:'user_id,album_key'});if(error)throw error;
+  const sent=new Map(items.map(r=>[makeAlbumKey(r.title,r.artist),r.updatedAt||0]));writeStorage(pk,readStorage(pk,[]).filter(r=>!sent.has(makeAlbumKey(r.title,r.artist))||(r.updatedAt||0)>sent.get(makeAlbumKey(r.title,r.artist))));
+}
+async function deleteSavedRanking(albumKey){
+  const sess=getSession(),hKey=getHistKey(sess?.id);
+  if(sess){try{const {error}=await authClient.from('rankings').delete().eq('user_id',sess.id).eq('album_key',albumKey);if(error)throw error;}catch(e){syncError(e);await renderAccountView();syncError(e);return}}
+  const next=readStorage(hKey,[]).filter(h=>makeAlbumKey(h.title,h.artist)!==albumKey);writeStorage(hKey,next);
+  writeStorage(hKey+'_pending',readStorage(hKey+'_pending',[]).filter(h=>makeAlbumKey(h.title,h.artist)!==albumKey));
+  cachedAccountList=next;animateAccountStats(next);renderSavedRankings(next);
+}
+
+function renderSavedRankings(items){
+  const rawQ=$('#savedFilter').value.trim();
+  const words=norm(rawQ).split(' ').filter(Boolean);
+  const sort=$('#savedSort').value;
+  let list=(items||[]).filter(h=>{
+    if(!words.length)return true;
+    // search across title, artist, year and every track name; all words must match somewhere
+    const hay=norm([h.title,h.artist,h.year,...(h.tracks||[]).map(t=>t.name)].join(' '));
+    return words.every(w=>hay.includes(w));
+  });
+  if(sort==='score'){
+    list=[...list].sort((a,b)=>{
+      const aa=(a.tracks||[]).reduce((s,t)=>s+(Number(t.rating)||0),0)/Math.max(1,(a.tracks||[]).length*(a.scaleMax||10));
+      const bb=(b.tracks||[]).reduce((s,t)=>s+(Number(t.rating)||0),0)/Math.max(1,(b.tracks||[]).length*(b.scaleMax||10));
+      return bb-aa;
+    });
+  }else if(sort==='title'){
+    list=[...list].sort((a,b)=>String(a.title||'').localeCompare(String(b.title||'')));
+  }else{
+    list=[...list].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  }
+
+  $('#savedCountLabel').textContent=`(${(items||[]).length})`;
+  $('#savedEmpty').classList.toggle('hide',list.length>0);
+  $('#savedEmptyMsg').textContent=(items||[]).length&&!list.length
+    ?`no saved albums match "${rawQ}".`
+    :'no saved rankings yet. search, rate, and save or export an album.';
+  $('#savedList').innerHTML=list.map((snap,idx)=>{
+    const key=makeAlbumKey(snap.title,snap.artist);
+    const maxS=snap.scaleMax===5?5:10;
+    const ts=snap.tracks||[];
+    const avg=ts.reduce((s,t)=>s+(Number(t.rating)||0),0)/(ts.length||1);
+    const col=ratingColor(avg,maxS);
+    const thumb=snap.artUrls?.[0]||'';
+    const sortedTracks=[...ts].sort((a,b)=>(Number(b.rating)||0)-(Number(a.rating)||0));
+    const delay=Math.min(idx,12)*24;
+    return `<div class="saved-item" data-key="${esc(key)}" style="--stagger:${delay}ms">
+      <div class="saved-top">
+        <div class="saved-left">
+          <div class="saved-cover">${thumb?`<img src="${esc(thumb)}" alt="" loading="lazy">`:'<span class="dim">♪</span>'}</div>
+          <div class="saved-meta">
+            <div class="saved-title">${esc(snap.title)}</div>
+            <div class="saved-sub">${esc([snap.artist,snap.year,`${ts.length} tracks`,fmtDate(snap.updatedAt)].filter(Boolean).join(' · '))}</div>
+          </div>
+        </div>
+        <div class="saved-right">
+          <div class="saved-avg" style="color:${col}">${avg.toFixed(2)} <span class="dim fs-12">/ ${maxS}</span></div>
+          <button type="button" class="btn-file sec toggle-tracks-btn">tracks</button>
+          <button type="button" class="btn-file open-saved-btn">open</button>
+          <button type="button" class="btn-file danger del-saved-btn" title="Shift + click to delete without confirmation">delete</button>
+        </div>
+      </div>
+      <div class="saved-tracks hide">
+        ${sortedTracks.map((t,idx)=>{
+          const r=Number(t.rating)||0;
+          return `<div class="saved-track-row">
+            <span class="dim">#${idx+1}</span>
+            <span>${esc(t.name)}</span>
+            <span style="text-align:right;font-weight:600;color:${ratingColor(r,maxS)}">${r.toFixed(1)}</span>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+let cachedAccountList=[];
+async function renderAccountView(opts={}){
+  const sess=getSession();
+  accStatus('');
+  updateSavePrompt();
+
+  if(sess){
+    $('#accLoginBox').classList.add('hide');
+    $('#accSignedInBox').classList.remove('hide');
+    $('#accIdentity').textContent=sess.email||sess.name||sess.id;
+  }else{
+    $('#accSignedInBox').classList.add('hide');
+    $('#accLoginBox').classList.remove('hide');
+  }
+
+  const loaded=await syncAccountRankings();if(getSession()?.id!==sess?.id)return;cachedAccountList=loaded;
+  animateAccountStats(cachedAccountList,opts.animateStats!==false);
+  renderSavedRankings(cachedAccountList);
+}
+
+$('#googleSignInBtn').onclick=async()=>{
+  try{await cloudReady();const {error}=await authClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:AUTH_REDIRECT}});if(error)throw error;}catch(e){accStatus(e.message,true)}
+};
+async function handleEmailAuth(endpoint){
+  const email=$('#authEmail').value.trim(),password=$('#authPassword').value;
+  if(!email||!email.includes('@')||password.length<(endpoint==='signup'?8:1)){accStatus('Enter a valid email and password (new accounts require at least 8 characters).',true);return}
+  const buttons=[$('#emailSignInBtn'),$('#emailSignUpBtn')];buttons.forEach(b=>b.disabled=true);
+  try{
+    await cloudReady();accStatus(endpoint==='signup'?'creating account...':'signing in...');
+    const {data,error}=endpoint==='signup'?await authClient.auth.signUp({email,password,options:{emailRedirectTo:AUTH_REDIRECT}}):await authClient.auth.signInWithPassword({email,password});if(error)throw error;
+    $('#authPassword').value='';cloudSession=data.session;
+    if(!data.session){accStatus('Check your email for a confirmation link, then sign in.');return}
+    await renderAccountView();
+  }catch(e){accStatus(e.message,true)}finally{buttons.forEach(b=>b.disabled=false)}
+}
+$('#emailAuthForm').addEventListener('submit',e=>{e.preventDefault();handleEmailAuth('signin')});
+$('#emailSignUpBtn').addEventListener('click',()=>handleEmailAuth('signup'));
+$('#accSignOutBtn').onclick=async()=>{
+  try{clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;saveState('');const {error}=await authClient.auth.signOut({scope:'local'});if(error)throw error;cloudSession=null;await renderAccountView()}catch(e){accStatus(e.message,true)}
+};
+
+$('#savedFilter').oninput=()=>renderSavedRankings(cachedAccountList);
+$('#savedFilter').onkeydown=e=>{if(e.key==='Escape'&&e.target.value){e.target.value='';renderSavedRankings(cachedAccountList)}};
+$('#savedSort').onchange=()=>renderSavedRankings(cachedAccountList);
+$('#savedList').addEventListener('click',async e=>{
+  const card=e.target.closest('.saved-item');if(!card)return;
+  const key=card.dataset.key;
+  if(e.target.closest('.toggle-tracks-btn')){
+    card.querySelector('.saved-tracks').classList.toggle('hide');
+    return;
+  }
+  if(e.target.closest('.del-saved-btn')){
+    const btn=e.target.closest('.del-saved-btn');
+    const snap=cachedAccountList.find(h=>makeAlbumKey(h.title,h.artist)===key);
+    if(!e.shiftKey&&!window.confirm('Delete "'+(snap?.title||'this album')+'" from your saved rankings?'))return;
+    btn.disabled=true;
+    try{
+      if(makeAlbumKey(album.title,album.artist)===key){clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;saveState('')}
+      await saveQueue.catch(()=>{});
+      await deleteSavedRanking(key);
+    }finally{btn.disabled=false}
+    return;
+  }
+  if(e.target.closest('.open-saved-btn')){
+    const snap=cachedAccountList.find(h=>makeAlbumKey(h.title,h.artist)===key);
+    if(snap){
+      safeSetHash('');
+      showView('ranker');
+      await loadFromSnapshot(snap);
+    }
+  }
+});
+
+/* ---------- Boot Fresh Every Time ---------- */
+syncAudioUI();
+syncExportUI();
+(async()=>{
+  const returning=location.hash.includes('access_token=')||new URLSearchParams(location.search).has('code');
+  try{
+    await cloudReady();
+    authClient.auth.onAuthStateChange((event,session)=>{
+      const before=getSession()?.id;cloudSession=session;
+      if(before!==getSession()?.id){clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;saveState('');setTimeout(()=>{updateSavePrompt();if(location.hash==='#account')renderAccountView()},0)}
+    });
+    if(returning&&getSession()){safeSetHash('#account');showView('account');return}
+  }catch(e){syncError(e)}
+  if(location.hash==='#account'){
+    showView('account');
+  }else{
+    showView('ranker');
+  }
+  try{
+    const l=await deezerNew();
+    if(l.length&&!$('#results').children.length)showResults(l,'new releases',++searchId);
+  }catch(e){}
+})();
+</script>
+<div id="rankingToast" class="hide" role="status" aria-live="polite"></div>
+</body>
+</html>
