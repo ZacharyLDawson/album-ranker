@@ -385,18 +385,6 @@ details#manual[open] summary::after{content:"[-]"}
   width:56px;height:13px;display:block;flex-shrink:0;fill:#ffffff;
 }
 
-.sleeve-shine{
-  position:absolute;inset:0;pointer-events:none;opacity:0;
-  transition:opacity .25s ease;
-  background:radial-gradient(circle at var(--gx,50%) var(--gy,50%),
-    rgba(255,255,255,.26) 0%,rgba(255,255,255,.08) 38%,transparent 70%);
-}
-.sleeve-back .sleeve-shine{
-  background:radial-gradient(circle at var(--gx,50%) var(--gy,50%),
-    rgba(255,255,255,.11) 0%,rgba(255,255,255,.03) 40%,transparent 70%);
-}
-.sleeve-hit.tilting .sleeve-shine{opacity:1}
-
 .sleeve-glint{
   position:absolute;top:-25%;bottom:-25%;left:-85%;width:52%;
   pointer-events:none;opacity:0;
@@ -830,7 +818,6 @@ video,canvas.out-cv,#photoPreview{
                   <div class="sleeve-face sleeve-front">
                     <img id="cover" alt="Album cover" class="hide">
                     <div id="coverFallback" class="sleeve-empty">♪</div>
-                    <div class="sleeve-shine" id="sleeveShineFront"></div>
                     <div class="sleeve-glint" id="sleeveGlintFront"></div>
                   </div>
                   <div class="sleeve-face sleeve-back">
@@ -865,7 +852,6 @@ video,canvas.out-cv,#photoPreview{
                         <rect x="61" y="0" width="3" height="16"/>
                       </svg>
                     </div>
-                    <div class="sleeve-shine" id="sleeveShineBack"></div>
                     <div class="sleeve-glint" id="sleeveGlintBack"></div>
                   </div>
                 </div>
@@ -954,11 +940,11 @@ video,canvas.out-cv,#photoPreview{
             <div class="scrubber-head">
               <div class="row">
                 <button type="button" class="btn-file sec" id="auditionBtn">▶ play</button>
-                <span class="fs-12 muted" id="auditionTime">0:00 – 0:30 (30.0s)</span>
+                <span class="fs-12 muted" id="auditionTime">0:00 – 0:20 (20.0s)</span>
               </div>
               <div class="scrubber-bounds">
                 <label>start <input type="number" id="astart" value="0" min="0" step="0.1">s</label>
-                <label>end <input type="number" id="aend" value="30" min="0" step="0.1">s</label>
+                <label>end <input type="number" id="aend" value="20" min="0" step="0.1">s</label>
               </div>
             </div>
             <canvas id="audioWave" width="700" height="72"></canvas>
@@ -990,8 +976,8 @@ video,canvas.out-cv,#photoPreview{
               <select id="resolution" aria-label="Export resolution">
                 <option value="720p">720p - 1280 × 720</option>
                 <option value="1080p" selected>1080p - 1920 × 1080</option>
-                <option value="1440p">1440p (2K) - 2560 × 1440</option>
-                <option value="4k">4K - 3840 × 2160</option>
+                <option value="1440p">1440p - 2560 × 1440</option>
+                <option value="2160p">2160p - 3840 × 2160</option>
               </select>
             </div>
             <div class="field" style="flex:1;min-width:180px">
@@ -1009,7 +995,7 @@ video,canvas.out-cv,#photoPreview{
             </div>
             <div class="field">
               <label for="duration">video (sec)</label>
-              <input type="number" id="duration" value="31" min="8" max="180" step="0.1" style="width:88px">
+              <input type="number" id="duration" value="20" min="8" max="180" step="0.1" style="width:88px">
             </div>
           </div>
           <label class="fade-opt"><input type="checkbox" id="vinylOpt" checked> include spinning vinyl</label>
@@ -1403,7 +1389,7 @@ function snapshotAlbum(){
     bgStyle:$('#bgStyle').value,
     bgCustom:$('#bgCustom').value,
     vinylOpt:$('#vinylOpt').checked,
-    duration:+$('#duration').value||31,
+    duration:+$('#duration').value||20,
     tracks:tracks.map(t=>({name:t.name,preview:t.preview||'',rating:t.rating})),
     updatedAt:Date.now()
   };
@@ -1454,7 +1440,7 @@ async function loadFromSnapshot(snap){
   $('#step01').classList.toggle('on',ratingStep===0.1);
   $('#scaleHead').textContent=`0–${scaleMax}`;
   if(snap.aspect&&['landscape','portrait','square'].includes(snap.aspect))$('#aspect').value=snap.aspect;
-  if(snap.res&&['720p','1080p','1440p','4k'].includes(snap.res))$('#resolution').value=snap.res;
+  if(snap.res&&['720p','1080p','1440p','2160p','4k'].includes(snap.res))$('#resolution').value=snap.res==='2160p'?'2160p':snap.res;
   if(snap.bgStyle&&['black','blur','light','paper','custom'].includes(snap.bgStyle))$('#bgStyle').value=snap.bgStyle;
   if(snap.bgCustom)$('#bgCustom').value=snap.bgCustom;
   if(typeof snap.vinylOpt==='boolean')$('#vinylOpt').checked=snap.vinylOpt;
@@ -1472,7 +1458,7 @@ async function loadFromSnapshot(snap){
 }
 
 /* ---------- Waveform Scrubber & Audition ---------- */
-let localAudioBuf=null, scrubberBuf=null, scrubberPeaks=null, scrubberKey='', clipStart=0, clipEnd=30;
+let localAudioBuf=null, scrubberBuf=null, scrubberPeaks=null, scrubberKey='', clipStart=0, clipEnd=20;
 let auditionCtx=null, auditionSrc=null, auditionGain=null, auditionPlaying=false, auditionStartOff=0, auditionStartTime=0, auditionRaf=null;
 let scrubThrottleTimer=null, scrubLastPlayMs=0, scrubSettleTimer=null;
 let fadeInHitRect=null, fadeOutHitRect=null;
@@ -1698,8 +1684,6 @@ let triggerSleeveGlint=null, resetSleeveFace=null;
 (function initSleeveFlipAndSpin(){
   const hit=$('#sleeveHit');
   const inner=$('#sleeveInner');
-  const shineFront=$('#sleeveShineFront');
-  const shineBack=$('#sleeveShineBack');
   const glintFront=$('#sleeveGlintFront');
   const glintBack=$('#sleeveGlintBack');
 
@@ -1770,12 +1754,6 @@ let triggerSleeveGlint=null, resetSleeveFace=null;
     const r=hit.getBoundingClientRect();
     const nx=((e.clientX-r.left)/Math.max(1,r.width))*2-1;
     const ny=((e.clientY-r.top)/Math.max(1,r.height))*2-1;
-    const gx=Math.round(((nx+1)/2)*100)+'%';
-    const gy=Math.round(((ny+1)/2)*100)+'%';
-    shineFront.style.setProperty('--gx',gx);
-    shineFront.style.setProperty('--gy',gy);
-    shineBack.style.setProperty('--gx',gx);
-    shineBack.style.setProperty('--gy',gy);
     targetTiltY=clamp(nx*24,-25,25);
     targetTiltX=clamp(-ny*24,-25,25);
   });
@@ -1807,7 +1785,6 @@ let triggerSleeveGlint=null, resetSleeveFace=null;
       playGlint(isBack);
     }
 
-    hit.classList.toggle('tilting',isHovering&&!activeSpin);
     const activeTiltX=activeSpin?0:targetTiltX;
     const activeTiltY=activeSpin?0:targetTiltY;
     tiltX+=(activeTiltX-tiltX)*Math.min(1,dt*18);
@@ -2044,7 +2021,7 @@ function syncClipInputsAndDuration(fromUserDuration=false){
   if(!scrubberBuf)return;
   const dur=scrubberBuf.duration||1,minSpan=getClipMinSpan(dur),maxSpan=getClipMaxSpan(dur);
   if(fromUserDuration){
-    const span=clamp(clamp(+$('#duration').value||31,8,180),minSpan,maxSpan);
+    const span=clamp(clamp(+$('#duration').value||20,8,180),minSpan,maxSpan);
     if(clipStart+span>dur)clipStart=Math.max(0,dur-span);
     clipEnd=clamp(clipStart+span,clipStart+minSpan,dur);
   }else{
@@ -2665,8 +2642,8 @@ function ratingColor(value,max=10){
 const RES_OPTIONS=[
   {id:'720p',label:'720p',scale:2/3},
   {id:'1080p',label:'1080p',scale:1},
-  {id:'1440p',label:'1440p (2K)',scale:4/3},
-  {id:'4k',label:'4K',scale:2}
+  {id:'1440p',label:'1440p',scale:4/3},
+  {id:'2160p',label:'2160p',scale:2}
 ];
 function getResScale(res){return RES_OPTIONS.find(r=>r.id===res)?.scale||1}
 function getAspectDims(aspect,res='1080p'){
@@ -2809,7 +2786,7 @@ function drawNowPlayingBox(ctx,x,y,w,h,t,np,theme,labelFs,titleFs){
 function draw(ctx,t,ranked,o,per,intro){
   const theme=getTheme(o.bgStyle,o.bgCustom);
   const res=o.res||'1080p';
-  const {W:fullW,H:fullH}=getAspectDims(o.aspect,res);
+  const {W:fullW,H:fullH}=o.overrideDims||getAspectDims(o.aspect,res);
   const introAlpha=intro>0?clamp(t/intro,0,1):1;
 
   ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.lineJoin='round';ctx.miterLimit=2;ctx.textAlign='left';
@@ -2957,13 +2934,21 @@ function createBgWorker(){
   return{w,yieldOnce:()=>new Promise(res=>{const h=ev=>{if(ev.data==='tick'){w.removeEventListener('message',h);res()}};w.addEventListener('message',h);w.postMessage('tick')}),close:()=>{w.terminate();URL.revokeObjectURL(url)}};
 }
 
-async function encodeFastMp4(ranked,o,per,intro,total,A,fadeIn,fadeOut){
+async function encodeFastMp4(ranked,o,per,intro,total,A,fadeIn,fadeOut,shareOpts=null){
   const hasMux=await loadMp4Muxer();if(!hasMux||typeof VideoEncoder!=='function'||typeof VideoFrame!=='function')return null;
   const res=o.res||'1080p';
-  const {W,H}=getAspectDims(o.aspect,res);let vCfg=null;
-  const fps=isMobile?30:60;
-  const baseBitrate=res==='4k'?55_000_000:(res==='1440p'?35_000_000:(res==='720p'?10_000_000:20_000_000));
-  const vBitrate=isMobile?Math.round(baseBitrate*0.6):baseBitrate;
+  const baseDims=getAspectDims(o.aspect,res);
+  let W=baseDims.W,H=baseDims.H;
+  if(shareOpts?.maxDim){
+    const sc=Math.min(1,shareOpts.maxDim/Math.max(W,H));
+    W=Math.max(2,Math.round((W*sc)/2)*2);
+    H=Math.max(2,Math.round((H*sc)/2)*2);
+  }
+  const renderO=shareOpts?{...o,overrideDims:{W,H}}:o;
+  let vCfg=null;
+  const fps=shareOpts?.fps||(isMobile?30:60);
+  const baseBitrate=res==='2160p'?55_000_000:(res==='1440p'?35_000_000:(res==='720p'?10_000_000:20_000_000));
+  const vBitrate=shareOpts?.vBitrate||(isMobile?Math.round(baseBitrate*0.6):baseBitrate);
   for(const codec of ['avc1.640034','avc1.640033','avc1.640032','avc1.64002A','avc1.4d4034','avc1.4d4033','avc1.4d4032','avc1.4d402A','avc1.42E034','avc1.42E033','avc1.42E02A','avc1.42E028']){
     const cfg={codec,width:W,height:H,bitrate:vBitrate,framerate:fps,avc:{format:'avc'}};
     try{const sup=await VideoEncoder.isConfigSupported(cfg);if(sup&&sup.supported){vCfg=cfg;break}}catch(e){}
@@ -2973,7 +2958,7 @@ async function encodeFastMp4(ranked,o,per,intro,total,A,fadeIn,fadeOut){
   if(A){
     if(typeof AudioEncoder!=='function'||typeof AudioData!=='function')return null;
     for(const [codec,muxName] of [['mp4a.40.2','aac'],['opus','opus']]){
-      const cfg={codec,sampleRate:48000,numberOfChannels:2,bitrate:256_000};
+      const cfg={codec,sampleRate:48000,numberOfChannels:2,bitrate:shareOpts?.aBitrate||256_000};
       try{const sup=await AudioEncoder.isConfigSupported(cfg);if(sup&&sup.supported){aCfg=cfg;muxAudioCodec=muxName;break}}catch(e){}
     }
     if(!aCfg)return null;
@@ -3004,9 +2989,9 @@ async function encodeFastMp4(ranked,o,per,intro,total,A,fadeIn,fadeOut){
     const totalFrames=Math.round(total*fps),frameDur=Math.round(1e6/fps);
     for(let i=0;i<totalFrames;i++){
       if(encErr)throw encErr;while(venc.encodeQueueSize>6)await bg.yieldOnce();
-      draw(ctx,Math.min(i/fps,total),ranked,o,per,intro);
+      draw(ctx,Math.min(i/fps,total),ranked,renderO,per,intro);
       const vf=new VideoFrame(renderCv,{timestamp:Math.round((i*1e6)/fps),duration:frameDur});
-      venc.encode(vf,{keyFrame:i%(fps*2)===0});vf.close();$('#pg').value=(i+1)/totalFrames;await bg.yieldOnce();
+      venc.encode(vf,{keyFrame:i%(fps*2)===0});vf.close();if(!shareOpts?.silentProgress)$('#pg').value=(i+1)/totalFrames;await bg.yieldOnce();
     }
     await venc.flush();if(encErr)throw encErr;muxer.finalize();
     return new Blob([muxer.target.buffer],{type:'video/mp4'});
@@ -3015,7 +3000,7 @@ async function encodeFastMp4(ranked,o,per,intro,total,A,fadeIn,fadeOut){
 
 function createRecorder(stream,types,hasAudio,res='1080p'){
   const supported=types.filter(t=>MediaRecorder.isTypeSupported(t));
-  const mult=res==='4k'?2.4:(res==='1440p'?1.6:(res==='720p'?0.55:1));
+  const mult=res==='2160p'?2.4:(res==='1440p'?1.6:(res==='720p'?0.55:1));
   const bpsTiers=(isMobile?[12e6,8e6]:[24e6,16e6,12e6]).map(b=>Math.round(b*mult));
   for(const t of supported){
     for(const vbps of bpsTiers){
@@ -3047,8 +3032,13 @@ function onExportSuccess(){
   updateSavePrompt();
 }
 
-/* ---------- Share link for the photo ---------- */
-let lastShareBlob=null,lastShareDims={w:1920,h:1080},lastShareUrl='';
+/* ---------- Share links for photos and videos ---------- */
+let lastSharePreview=null;
+let lastShareBlob=null,lastSharePosterBlob=null,lastShareType='image',lastShareMime='image/jpeg',lastShareDims={w:1920,h:1080},lastShareUrl='';
+function resetShareState(){
+  lastSharePreview=null;lastShareUrl='';lastShareBlob=null;lastSharePosterBlob=null;lastShareType='image';lastShareMime='image/jpeg';
+  $('#shareMsg').textContent='';
+}
 /* Smaller JPEG copy for sharing (chat apps like WhatsApp skip previews for big images) */
 async function makeShareJpeg(src){
   const sc=Math.min(1,1400/Math.max(src.width,src.height));
@@ -3058,19 +3048,100 @@ async function makeShareJpeg(src){
   for(const q of [.88,.8,.7,.6]){blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(blob&&blob.size<=300*1024)break}
   return {blob,w:c.width,h:c.height};
 }
+/* Dedicated social card: metadata stays visible even when chat apps omit descriptions. */
+async function makeSocialCard(){
+  const c=document.createElement('canvas');c.width=1200;c.height=630;
+  const g=c.getContext('2d');g.imageSmoothingQuality='high';
+  const bgStyle=$('#bgStyle').value,bgCustom=$('#bgCustom').value;
+  const theme=getTheme(bgStyle,bgCustom);
+  drawBackground(g,1200,630,{bgStyle,blurBg:bgStyle==='blur'?getBlurBg(1200,630):null},theme);
+  drawCover(g,64,70,490,theme);
+  const x=610,w=526;
+  const T=fitTitle(g,album.title||'Album ranking',w,[48,42,36],[2,3,3],1.2);
+  g.fillStyle=theme.text;g.font=`600 ${T.size}px ${CFONT}`;
+  T.lines.forEach((l,i)=>g.fillText(l,x,160+i*T.lh));
+  const y=160+(T.lines.length-1)*T.lh;
+  g.fillStyle=theme.muted;g.font=`400 30px ${CFONT}`;
+  g.fillText(fit(g,album.artist||'',w),x,y+54);
+  g.font=`400 24px ${CFONT}`;g.fillText(fit(g,releaseLabel(),w),x,y+94);
+  const avg=tracks.reduce((a,t)=>a+t.rating,0)/Math.max(1,tracks.length);
+  drawBadge(g,2,0,avg,scaleMax,x+70,480,65,36,16,theme);
+  return new Promise(r=>c.toBlob(r,'image/jpeg',.9));
+}
+/* Poster thumbnail + compact MP4 copy so Discord/WhatsApp embed videos reliably without exceeding Worker upload caps */
+async function prepareVideoShare(ranked,cfg,per,intro,total,A,fadeIn,fadeOut,rawBlob,rawMime){
+  resetShareState();
+  lastShareType='video';
+  try{lastSharePreview=await makeSocialCard()}catch(e){}
+  const posterCv=document.createElement('canvas');
+  const pSc=Math.min(1,1280/Math.max(cfg.W,cfg.H));
+  posterCv.width=Math.round(cfg.W*pSc);posterCv.height=Math.round(cfg.H*pSc);
+  const pCtx=posterCv.getContext('2d',{alpha:false})||posterCv.getContext('2d');
+  draw(pCtx,INTRO+ranked.length*per+1.2,{...cfg.o,overrideDims:{W:posterCv.width,H:posterCv.height}},per,INTRO);
+  try{const sh=await makeShareJpeg(posterCv);lastSharePosterBlob=sh.blob}catch(e){}
+
+  const safeShareBytes=3.8*1024*1024;
+  if(rawBlob&&rawMime.includes('mp4')&&rawBlob.size<=safeShareBytes&&Math.max(cfg.W,cfg.H)<=1280){
+    lastShareBlob=rawBlob;lastShareMime='video/mp4';lastShareDims={w:cfg.W,h:cfg.H};
+    return;
+  }
+  const passes=[
+    {maxDim:640,fps:24,aBitrate:96_000,targetBytes:3.3*1024*1024,minV:320_000,maxV:1_100_000},
+    {maxDim:480,fps:20,aBitrate:64_000,targetBytes:2.4*1024*1024,minV:220_000,maxV:650_000}
+  ];
+  let bestBlob=null,bestDims={w:cfg.W,h:cfg.H};
+  for(const p of passes){
+    const sSc=Math.min(1,p.maxDim/Math.max(cfg.W,cfg.H));
+    const sw=Math.max(2,Math.round((cfg.W*sSc)/2)*2);
+    const sh=Math.max(2,Math.round((cfg.H*sSc)/2)*2);
+    const targetBits=p.targetBytes*8;
+    const audioBits=A?p.aBitrate*total:0;
+    const vBitrate=Math.round(clamp((targetBits-audioBits)/Math.max(8,total),p.minV,p.maxV));
+    try{
+      const compactMp4=await encodeFastMp4(ranked,cfg.o,per,intro,total,A,fadeIn,fadeOut,{maxDim:p.maxDim,fps:p.fps,vBitrate,aBitrate:p.aBitrate,silentProgress:true});
+      if(compactMp4){
+        if(!bestBlob||compactMp4.size<bestBlob.size){bestBlob=compactMp4;bestDims={w:sw,h:sh}}
+        if(compactMp4.size<=4.2*1024*1024)break;
+      }
+    }catch(e){}
+  }
+  if(bestBlob){
+    lastShareBlob=bestBlob;lastShareMime='video/mp4';lastShareDims=bestDims;
+    return;
+  }
+  if(rawBlob&&rawBlob.size<=24*1024*1024){
+    lastShareBlob=rawBlob;lastShareMime=rawMime||'video/mp4';lastShareDims={w:cfg.W,h:cfg.H};
+  }
+}
 $('#shareBtn').onclick=async()=>{
   const msg=$('#shareMsg'),btn=$('#shareBtn');
-  if(!lastShareBlob){msg.textContent='make the photo first.';return}
+  if(!lastShareBlob){msg.textContent='make a photo or video first.';return}
   if(!SHARE_ENDPOINT){msg.textContent='sharing is not set up yet: put your share worker URL in SHARE_ENDPOINT (see SHARE_SETUP.md).';return}
+  if(lastShareBlob.size>24*1024*1024){msg.textContent=`video is too large to share (${(lastShareBlob.size/1048576).toFixed(1)} MB); try a shorter duration.`;return}
   btn.disabled=true;
   try{
     if(!lastShareUrl){
-      msg.textContent='uploading...';
+      msg.textContent=lastShareType==='video'?'uploading video...':'uploading...';
       const avg=tracks.length?tracks.reduce((a,t)=>a+t.rating,0)/tracks.length:0;
-      const q=new URLSearchParams({title:album.title||'',artist:album.artist||'',avg:avg.toFixed(1),max:String(scaleMax),w:lastShareDims.w,h:lastShareDims.h});
-      const headers={'Content-Type':'image/jpeg'};if(SHARE_TOKEN)headers['X-Share-Token']=SHARE_TOKEN;
-      const r=await fetch(SHARE_ENDPOINT.replace(/\/$/,'')+'/upload?'+q,{method:'POST',headers,body:lastShareBlob});
-      if(!r.ok)throw new Error(r.status===413?'image too large':r.status===401?'wrong share token':'server said '+r.status);
+      const q=new URLSearchParams({title:album.title||'',artist:album.artist||'',year:album.year||'',releaseDate:album.releaseDate||'',avg:avg.toFixed(1),max:String(scaleMax),w:lastShareDims.w,h:lastShareDims.h,type:lastShareType});
+      const headers={};if(SHARE_TOKEN)headers['X-Share-Token']=SHARE_TOKEN;
+      let body;
+      if(lastShareType==='video'||lastSharePreview){
+        const fd=new FormData();
+        fd.append('file',lastShareBlob,lastShareType==='image'?'ranking.jpg':lastShareMime.includes('webm')?'ranking.webm':'ranking.mp4');
+        if(lastSharePreview)fd.append('preview',lastSharePreview,'preview.jpg');
+        if(lastSharePosterBlob)fd.append('poster',lastSharePosterBlob,'poster.jpg');
+        body=fd;
+      }else{
+        headers['Content-Type']='image/jpeg';
+        body=lastShareBlob;
+      }
+      const r=await fetch(SHARE_ENDPOINT.replace(/\/$/,'')+'/upload?'+q,{method:'POST',headers,body});
+      if(!r.ok){
+        const mb=(lastShareBlob.size/1048576).toFixed(1);
+        if(lastShareType==='video'&&(r.status===400||r.status===415))throw new Error('worker only accepts photos right now — update your Cloudflare Worker for video embeds');
+        throw new Error(r.status===413?`file too large (${mb} MB) — try a shorter duration or raise MAX_BYTES in your Worker`:r.status===401?'wrong share token':'server said '+r.status);
+      }
       const d=await r.json();if(!d.url)throw new Error('unexpected response');lastShareUrl=d.url;
     }
     let copied=false;try{await navigator.clipboard.writeText(lastShareUrl);copied=true}catch(e){}
@@ -3096,8 +3167,8 @@ $('#goPhoto').onclick=async()=>{
     if(imgEl.complete)scrollToPreviewEl(imgEl);
     const a=$('#dl');a.href=lastPhotoUrl;a.download=(album.title||'ranking').replace(/[^\w\- ]+/g,'')+'-'+cfg.aspect+'-'+cfg.res+'-ranking.png';a.textContent='download .png';a.classList.remove('hide');
     $('#vs').textContent='photo ready.';
-    lastShareUrl='';lastShareBlob=null;$('#shareMsg').textContent='';
-    try{const sh=await makeShareJpeg(cv);lastShareBlob=sh.blob;lastShareDims={w:sh.w,h:sh.h}}catch(e){}
+    resetShareState();
+    try{const sh=await makeShareJpeg(cv);lastShareBlob=sh.blob;lastShareDims={w:sh.w,h:sh.h};lastSharePreview=await makeSocialCard()}catch(e){}
     if(lastShareBlob)$('#shareRow').classList.remove('hide');
     onExportSuccess();
   }catch(err){$('#vs').textContent='could not export photo ('+(err.message||'cover blocked by CORS; use replace cover')+').'}
@@ -3110,7 +3181,7 @@ $('#go').onclick=async()=>{
   stopAudition();setExportBusy(true);$('#vs').textContent='preparing...';
   if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,400))]);
   const ranked=tracks.map((t,i)=>({...t,i})).sort((a,b)=>b.rating-a.rating||a.i-b.i);
-  const requested=Math.max(8,Math.min(180,+$('#duration').value||31));$('#duration').value=requested;
+  const requested=Math.max(8,Math.min(180,+$('#duration').value||20));$('#duration').value=requested;
   const total=requested,intro=total<INTRO+OUTRO+2?Math.min(INTRO,total*.22):INTRO,outro=total<INTRO+OUTRO+2?Math.min(OUTRO,total*.32):OUTRO;
   const per=Math.max(.02,(total-intro-outro)/Math.max(1,ranked.length)),cfg=buildRenderConfig(false),src=$('#asrc').value;
   const fadeIn=$('#fadeInOn').checked?Math.max(0,+$('#fadeIn').value||0):0,fadeOut=$('#fadeOutOn').checked?Math.max(0,+$('#fadeOut').value||0):0;
@@ -3127,6 +3198,9 @@ $('#go').onclick=async()=>{
       if(lastVidUrl)URL.revokeObjectURL(lastVidUrl);lastVidUrl=URL.createObjectURL(mp4Blob);
       $('#vid').src=lastVidUrl;$('#vid').classList.remove('hide');
       const a=$('#dl');a.href=lastVidUrl;a.download=(album.title||'ranking').replace(/[^\w\- ]+/g,'')+'-'+cfg.aspect+'-'+cfg.res+'-ranking.mp4';a.textContent='download .mp4';a.classList.remove('hide');
+      $('#vs').textContent='preparing share link...';
+      await prepareVideoShare(ranked,cfg,per,intro,total,A,fadeIn,fadeOut,mp4Blob,'video/mp4');
+      if(lastShareBlob)$('#shareRow').classList.remove('hide');
       $('#vs').textContent='done.';$('#pg').classList.add('hide');setExportBusy(false);
       onExportSuccess();scrollToPreviewEl($('#vid'));return;
     }
@@ -3161,8 +3235,13 @@ $('#go').onclick=async()=>{
     if(lastVidUrl)URL.revokeObjectURL(lastVidUrl);lastVidUrl=URL.createObjectURL(blob);
     $('#vid').src=lastVidUrl;$('#vid').classList.remove('hide');
     const a=$('#dl');a.href=lastVidUrl;a.download=(album.title||'ranking').replace(/[^\w\- ]+/g,'')+'-'+cfg.aspect+'-'+cfg.res+'-ranking.'+ext;a.textContent='download .'+ext;a.classList.remove('hide');
-    $('#vs').textContent=ext==='mp4'?'done.':'done (webm; use chrome/edge/safari for mp4).';$('#pg').classList.add('hide');cv.classList.add('hide');setExportBusy(false);
-    onExportSuccess();scrollToPreviewEl($('#vid'));
+    $('#pg').classList.add('hide');cv.classList.add('hide');
+    prepareVideoShare(ranked,cfg,per,intro,total,A,fadeIn,fadeOut,blob,baseMime).then(()=>{
+      if(lastShareBlob)$('#shareRow').classList.remove('hide');
+      $('#vs').textContent=ext==='mp4'?'done.':'done (webm; use chrome/edge/safari for mp4).';
+      setExportBusy(false);
+      onExportSuccess();scrollToPreviewEl($('#vid'));
+    });
   };
   let started=false,t0=null;
   function beginTimeline(){
