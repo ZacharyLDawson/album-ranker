@@ -1083,19 +1083,12 @@ video,canvas.out-cv,#photoPreview{
             <span>continue with google</span>
           </button>
 
-          <form id="googleQuickForm" class="hide" style="display:grid;gap:10px">
-            <div class="row">
-              <input type="email" id="googleEmailInput" placeholder="your google email (e.g. you@gmail.com)" required aria-label="Google email">
-              <button type="submit">continue</button>
-            </div>
-          </form>
-
           <div class="auth-divider">or with email</div>
 
           <form id="emailAuthForm" style="display:grid;gap:10px">
             <div class="row">
               <input type="email" id="authEmail" placeholder="email address" required aria-label="Email address">
-              <input type="password" id="authPassword" placeholder="password (min 6 chars)" required aria-label="Password">
+              <input type="password" id="authPassword" placeholder="password (min 8 chars)" required aria-label="Password">
             </div>
             <div class="row">
               <button type="submit" id="emailSignInBtn">sign in</button>
@@ -1130,8 +1123,9 @@ video,canvas.out-cv,#photoPreview{
 
 </main>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
-const DEFAULT_SUPABASE_URL='', DEFAULT_SUPABASE_KEY='';
+const DEFAULT_SUPABASE_URL='https://bdthokuoueyjekhkcgii.supabase.co', DEFAULT_SUPABASE_KEY='sb_publishable_lZLlBUt2jmMsqiQnFiRwlQ_iSkeVuGT';
 /* Share links: paste the URL of your deployed share worker here (see SHARE_SETUP.md), e.g. 'https://album-ranker-share.yourname.workers.dev'.
    SHARE_TOKEN is only needed if you set UPLOAD_TOKEN on the worker. */
 const SHARE_ENDPOINT='https://album-ranker-share.matte96.workers.dev', SHARE_TOKEN='';
@@ -1355,7 +1349,13 @@ function getCloudBackend(){
     key:(DEFAULT_SUPABASE_KEY||'').trim()
   };
 }
-function getSession(){return readStorage(STORAGE_SESSION,null)}
+const authClient=window.supabase?.createClient(DEFAULT_SUPABASE_URL,DEFAULT_SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const AUTH_REDIRECT='https://zacharyldawson.github.io/album-ranker/';
+let cloudSession=null;
+function getSession(){return cloudSession?.user?.id?{mode:'cloud',id:cloudSession.user.id,email:cloudSession.user.email,token:cloudSession.access_token}:null}
+localStorage.removeItem(STORAGE_SESSION);
+async function cloudReady(){if(!authClient)throw new Error('Authentication service could not load. Refresh and try again.');const {data,error}=await authClient.auth.getSession();if(error)throw error;cloudSession=data.session;return getSession()}
+function syncError(e){accStatus('Cloud sync failed: '+e.message,true);console.warn('Ranking sync failed',e)}
 function getHistKey(uid){return 'albumRanker_v1_hist_'+(uid||'guest')}
 function makeAlbumKey(t,a){return norm(t)+'|'+norm(a)}
 
@@ -1402,32 +1402,15 @@ function scheduleSave(force=false){
   if(!tracks.length)return;
   if(!force&&!hasExported)return;
   clearTimeout(saveTimer);
+  const sess=getSession(),snap=snapshotAlbum();
   saveTimer=setTimeout(async()=>{
-    const sess=getSession(),snap=snapshotAlbum(),hKey=getHistKey(sess?.id),hist=readStorage(hKey,[]);
+    if(getSession()?.id!==sess?.id)return;
+    const hKey=getHistKey(sess?.id),hist=readStorage(hKey,[]);
     const filtered=hist.filter(h=>makeAlbumKey(h.title,h.artist)!==snap.albumKey);
     filtered.unshift(snap);
     writeStorage(hKey,filtered.slice(0,60));
 
-    const sb=getCloudBackend();
-    if(sb.url&&sb.key&&sess?.mode==='cloud'&&sess?.token){
-      try{
-        await fetch(`${sb.url}/rest/v1/rankings?on_conflict=user_id,album_key`,{
-          method:'POST',
-          headers:{
-            'Content-Type':'application/json',
-            'apikey':sb.key,
-            'Authorization':'Bearer '+sess.token,
-            'Prefer':'resolution=merge-duplicates'
-          },
-          body:JSON.stringify({
-            user_id:sess.id,
-            album_key:snap.albumKey,
-            data:snap,
-            updated_at:new Date(snap.updatedAt).toISOString()
-          })
-        });
-      }catch(e){}
-    }
+    if(sess){try{await pushAllRankings([snap],sess.id)}catch(e){syncError(e);$('#vs').textContent='Saved locally; cloud sync failed. Open account to retry.'}}
   },180);
 }
 
@@ -3383,60 +3366,32 @@ function mergeHistories(localList,remoteList){
 }
 
 async function syncAccountRankings(){
-  const sess=getSession(),sb=getCloudBackend();
-  if(!sb.url||!sb.key||sess?.mode!=='cloud'||!sess?.token)return readStorage(getHistKey(sess?.id),[]);
+  const sess=getSession();if(!sess)return readStorage(getHistKey('guest'),[]);
   try{
-    const r=await fetch(`${sb.url}/rest/v1/rankings?user_id=eq.${encodeURIComponent(sess.id)}&select=data,updated_at`,{
-      headers:{'apikey':sb.key,'Authorization':'Bearer '+sess.token}
-    });
-    if(!r.ok)throw new Error('HTTP '+r.status);
-    const rows=await r.json();
-    const remoteItems=(rows||[]).map(row=>row.data).filter(Boolean);
-    const hKey=getHistKey(sess.id);
-    const merged=mergeHistories(readStorage(hKey,[]),remoteItems);
-    writeStorage(hKey,merged.slice(0,60));
-    return merged;
-  }catch(e){
-    return readStorage(getHistKey(sess?.id),[]);
-  }
+    const {data,error}=await authClient.from('rankings').select('data,updated_at').eq('user_id',sess.id);if(error)throw error;
+    if(getSession()?.id!==sess.id)return [];
+    const remote=(data||[]).map(r=>r.data).filter(Boolean);
+    // Only retry explicitly pending writes; do not resurrect remotely deleted albums.
+    const pending=readStorage(getHistKey(sess.id)+'_pending',[]);
+    const remoteMap=new Map(remote.map(r=>[makeAlbumKey(r.title,r.artist),r]));
+    const retry=pending.filter(r=>(r.updatedAt||0)>(remoteMap.get(makeAlbumKey(r.title,r.artist))?.updatedAt||0));
+    if(retry.length)await pushAllRankings(retry,sess.id);
+    const merged=mergeHistories(remote,retry);writeStorage(getHistKey(sess.id),merged);return merged;
+  }catch(e){syncError(e);return readStorage(getHistKey(sess.id),[])}
 }
-
-async function pushAllRankings(items){
-  const sess=getSession(),sb=getCloudBackend();
-  if(!sb.url||!sb.key||sess?.mode!=='cloud'||!sess?.token||!items.length)return;
-  const payload=items.map(snap=>({
-    user_id:sess.id,
-    album_key:makeAlbumKey(snap.title,snap.artist),
-    data:snap,
-    updated_at:new Date(snap.updatedAt||Date.now()).toISOString()
-  }));
-  await fetch(`${sb.url}/rest/v1/rankings?on_conflict=user_id,album_key`,{
-    method:'POST',
-    headers:{
-      'Content-Type':'application/json',
-      'apikey':sb.key,
-      'Authorization':'Bearer '+sess.token,
-      'Prefer':'resolution=merge-duplicates'
-    },
-    body:JSON.stringify(payload)
-  });
+async function pushAllRankings(items,expectedId){
+  const sess=getSession();if(!sess||sess.id!==expectedId)throw new Error('Account changed; sign in again.');if(!items.length)return;
+  const pk=getHistKey(sess.id)+'_pending';writeStorage(pk,mergeHistories(readStorage(pk,[]),items));
+  const payload=items.map(snap=>({user_id:sess.id,album_key:makeAlbumKey(snap.title,snap.artist),data:snap,updated_at:new Date(snap.updatedAt||Date.now()).toISOString()}));
+  const {error}=await authClient.from('rankings').upsert(payload,{onConflict:'user_id,album_key'});if(error)throw error;
+  const sent=new Map(items.map(r=>[makeAlbumKey(r.title,r.artist),r.updatedAt||0]));writeStorage(pk,readStorage(pk,[]).filter(r=>!sent.has(makeAlbumKey(r.title,r.artist))||(r.updatedAt||0)>sent.get(makeAlbumKey(r.title,r.artist))));
 }
-
 async function deleteSavedRanking(albumKey){
   const sess=getSession(),hKey=getHistKey(sess?.id);
-  const next=readStorage(hKey,[]).filter(h=>makeAlbumKey(h.title,h.artist)!==albumKey);
-  writeStorage(hKey,next);
-  const sb=getCloudBackend();
-  if(sb.url&&sb.key&&sess?.mode==='cloud'&&sess?.token){
-    try{
-      await fetch(`${sb.url}/rest/v1/rankings?user_id=eq.${encodeURIComponent(sess.id)}&album_key=eq.${encodeURIComponent(albumKey)}`,{
-        method:'DELETE',
-        headers:{'apikey':sb.key,'Authorization':'Bearer '+sess.token}
-      });
-    }catch(e){}
-  }
-  animateAccountStats(next);
-  renderSavedRankings(next);
+  if(sess){try{const {error}=await authClient.from('rankings').delete().eq('user_id',sess.id).eq('album_key',albumKey);if(error)throw error;}catch(e){syncError(e);await renderAccountView();syncError(e);return}}
+  const next=readStorage(hKey,[]).filter(h=>makeAlbumKey(h.title,h.artist)!==albumKey);writeStorage(hKey,next);
+  writeStorage(hKey+'_pending',readStorage(hKey+'_pending',[]).filter(h=>makeAlbumKey(h.title,h.artist)!==albumKey));
+  cachedAccountList=next;animateAccountStats(next);renderSavedRankings(next);
 }
 
 function renderSavedRankings(items){
@@ -3518,88 +3473,32 @@ async function renderAccountView(opts={}){
   }else{
     $('#accSignedInBox').classList.add('hide');
     $('#accLoginBox').classList.remove('hide');
-    $('#googleQuickForm').classList.add('hide');
   }
 
-  cachedAccountList=await syncAccountRankings();
+  const loaded=await syncAccountRankings();if(getSession()?.id!==sess?.id)return;cachedAccountList=loaded;
   animateAccountStats(cachedAccountList,opts.animateStats!==false);
   renderSavedRankings(cachedAccountList);
 }
 
-async function completeSignIn(sess){
-  const guestItems=readStorage(getHistKey('guest'),[]);
-  writeStorage(STORAGE_SESSION,sess);
-  if(guestItems.length){
-    const userKey=getHistKey(sess.id);
-    const merged=mergeHistories(readStorage(userKey,[]),guestItems);
-    writeStorage(userKey,merged.slice(0,60));
-    try{await pushAllRankings(merged)}catch(e){}
-  }
-  updateSavePrompt();
-  await renderAccountView();
-}
-
-$('#googleSignInBtn').onclick=()=>{
-  const sb=getCloudBackend();
-  if(sb.url&&sb.key){
-    const redirectTo=encodeURIComponent(location.href.split('#')[0]);
-    location.href=`${sb.url}/auth/v1/authorize?provider=google&redirect_to=${redirectTo}`;
-    return;
-  }
-  $('#googleQuickForm').classList.toggle('hide');
-  if(!$('#googleQuickForm').classList.contains('hide'))$('#googleEmailInput').focus();
+$('#googleSignInBtn').onclick=async()=>{
+  try{await cloudReady();const {error}=await authClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:AUTH_REDIRECT}});if(error)throw error;}catch(e){accStatus(e.message,true)}
 };
-
-$('#googleQuickForm').addEventListener('submit',async e=>{
-  e.preventDefault();
-  const email=$('#googleEmailInput').value.trim().toLowerCase();
-  if(!email||!email.includes('@')){accStatus('enter a valid google email address.',true);return}
-  $('#googleEmailInput').value='';
-  await completeSignIn({mode:'account',id:'acct_'+email,email});
-  accStatus('signed in with google.');
-});
-
 async function handleEmailAuth(endpoint){
-  const email=$('#authEmail').value.trim().toLowerCase(),password=$('#authPassword').value;
-  if(!email||!email.includes('@')||password.length<6){
-    accStatus('enter a valid email and a password of at least 6 characters.',true);
-    return;
-  }
-  const sb=getCloudBackend();
-  if(sb.url&&sb.key){
-    accStatus(endpoint==='signup'?'creating account...':'signing in...');
-    try{
-      const url=endpoint==='signup'?`${sb.url}/auth/v1/signup`:`${sb.url}/auth/v1/token?grant_type=password`;
-      const r=await fetch(url,{
-        method:'POST',
-        headers:{'Content-Type':'application/json','apikey':sb.key},
-        body:JSON.stringify({email,password})
-      });
-      const d=await r.json();
-      if(!r.ok)throw new Error(d.error_description||d.msg||d.message||'could not sign in');
-      if(!d.access_token){
-        accStatus('account created. check your email to confirm, then sign in.');
-        return;
-      }
-      $('#authPassword').value='';
-      await completeSignIn({mode:'cloud',id:d.user?.id||email,email:d.user?.email||email,token:d.access_token});
-      accStatus('signed in.');
-    }catch(err){
-      accStatus(err.message,true);
-    }
-    return;
-  }
-  $('#authPassword').value='';
-  await completeSignIn({mode:'account',id:'acct_'+email,email});
-  accStatus(endpoint==='signup'?'account created and signed in.':'signed in.');
+  const email=$('#authEmail').value.trim(),password=$('#authPassword').value;
+  if(!email||!email.includes('@')||password.length<(endpoint==='signup'?8:1)){accStatus('Enter a valid email and password (new accounts require at least 8 characters).',true);return}
+  const buttons=[$('#emailSignInBtn'),$('#emailSignUpBtn')];buttons.forEach(b=>b.disabled=true);
+  try{
+    await cloudReady();accStatus(endpoint==='signup'?'creating account...':'signing in...');
+    const {data,error}=endpoint==='signup'?await authClient.auth.signUp({email,password,options:{emailRedirectTo:AUTH_REDIRECT}}):await authClient.auth.signInWithPassword({email,password});if(error)throw error;
+    $('#authPassword').value='';cloudSession=data.session;
+    if(!data.session){accStatus('Check your email for a confirmation link, then sign in.');return}
+    await renderAccountView();
+  }catch(e){accStatus(e.message,true)}finally{buttons.forEach(b=>b.disabled=false)}
 }
-
 $('#emailAuthForm').addEventListener('submit',e=>{e.preventDefault();handleEmailAuth('signin')});
 $('#emailSignUpBtn').addEventListener('click',()=>handleEmailAuth('signup'));
-
-$('#accSignOutBtn').onclick=()=>{
-  localStorage.removeItem(STORAGE_SESSION);
-  renderAccountView();
+$('#accSignOutBtn').onclick=async()=>{
+  try{clearTimeout(saveTimer);const {error}=await authClient.auth.signOut({scope:'local'});if(error)throw error;cloudSession=null;await renderAccountView()}catch(e){accStatus(e.message,true)}
 };
 
 $('#savedFilter').oninput=()=>renderSavedRankings(cachedAccountList);
@@ -3631,23 +3530,15 @@ $('#savedList').addEventListener('click',async e=>{
 syncAudioUI();
 syncExportUI();
 (async()=>{
-  const sb=getCloudBackend();
-  if(sb.url&&sb.key&&location.hash.includes('access_token=')){
-    try{
-      const params=new URLSearchParams(location.hash.replace(/^#/,''));
-      const token=params.get('access_token');
-      if(token){
-        const r=await fetch(`${sb.url}/auth/v1/user`,{headers:{'apikey':sb.key,'Authorization':'Bearer '+token}});
-        if(r.ok){
-          const u=await r.json();
-          await completeSignIn({mode:'cloud',id:u.id||u.email,email:u.email,token});
-          safeSetHash('#account');
-          showView('account');
-          return;
-        }
-      }
-    }catch(e){}
-  }
+  const returning=location.hash.includes('access_token=')||new URLSearchParams(location.search).has('code');
+  try{
+    await cloudReady();
+    authClient.auth.onAuthStateChange((event,session)=>{
+      const before=getSession()?.id;cloudSession=session;
+      if(before!==getSession()?.id){clearTimeout(saveTimer);setTimeout(()=>{updateSavePrompt();if(location.hash==='#account')renderAccountView()},0)}
+    });
+    if(returning&&getSession()){safeSetHash('#account');showView('account');return}
+  }catch(e){syncError(e)}
   if(location.hash==='#account'){
     showView('account');
   }else{
