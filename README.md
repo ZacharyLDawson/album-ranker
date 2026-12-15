@@ -90,10 +90,6 @@ No package installation or compilation is required for the frontend. Serve the r
 
 Browser support for codecs, audio previews, high-resolution rendering and frame rates varies. Chrome or Edge is recommended for WebCodecs-based MP4 exports. Mobile devices may use lower frame rates to reduce resource usage.
 
-## Current authentication status
-
-Google sign-in, session persistence and cloud saving have been tested on the hosted application. Cross-device loading, email registration and account isolation still require end-to-end testing. Public Google OAuth branding verification is pending.
-
 ## Privacy
 
 Read the [Privacy Policy](https://zacharyldawson.github.io/album-ranker/privacy.html) for information about account data, saved rankings, shared media and third-party services.
