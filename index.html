@@ -677,6 +677,14 @@ video,canvas.out-cv,#photoPreview{
 }
 #dl:hover{background:var(--bg);color:var(--text)}
 
+#rankingToast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,24px);z-index:9999;background:#111;color:#fff;border:1px solid #444;max-width:calc(100% - 32px);width:max-content;box-sizing:border-box;font:13px var(--mono);box-shadow:0 4px 18px #0008;pointer-events:none;opacity:0;overflow:hidden}
+#rankingToast .toast-content{display:flex;align-items:center;gap:12px;padding:12px 17px}
+#rankingToast .toast-icon{flex:none;color:#4ade80;font-size:19px;line-height:1}
+#rankingToast .toast-track{height:2px;background:#292929}
+#rankingToast .toast-bar{height:100%;width:100%;background:#aaa;transform-origin:left}
+#rankingToast[data-error="true"] .toast-icon{color:#f87171}
+#rankingToast[data-error="true"] .toast-bar{background:#f87171}
+#rankingSaveState:empty{display:none}
 /* ---------- Account & Saved Rankings View ---------- */
 .acc-card{background:var(--bg-alt);border:1px solid var(--border);padding:20px;display:grid;gap:16px}
 .acc-stats-grid{
@@ -1004,8 +1012,11 @@ video,canvas.out-cv,#photoPreview{
           <label class="fade-opt"><input type="checkbox" id="vinylOpt" checked> include spinning vinyl</label>
           <div class="row">
             <button id="go">make ranking video</button>
-            <button id="goPhoto" type="button" class="sec">make ranking photo</button>
+            <button id="goPhoto" type="button">make ranking photo</button>
+            <button id="saveRankingBtn" type="button" class="sec">save ranking</button>
           </div>
+          <label class="fade-opt"><input type="checkbox" id="saveOnExport" checked> save ranking when exporting</label>
+          <p id="rankingSaveState" class="fs-12 muted" role="status" style="margin:0"></p>
         </div>
 
         <div class="live-wrap" id="liveWrap">
@@ -1023,7 +1034,7 @@ video,canvas.out-cv,#photoPreview{
         <video id="vid" controls class="hide"></video>
         <div><a id="dl" class="hide">download</a></div>
         <div id="shareRow" class="hide" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px">
-          <button id="shareBtn" type="button" class="sec">copy share link</button>
+          <button id="shareBtn" type="button">copy share link</button>
           <span id="shareMsg" role="status" style="font-size:12px;color:var(--text-dim);word-break:break-all"></span>
         </div>
 
@@ -1116,7 +1127,7 @@ video,canvas.out-cv,#photoPreview{
       </div>
 
       <div id="savedEmpty" class="man-block hide">
-        <div><span class="k">--</span><span id="savedEmptyMsg">no saved rankings yet. search, rate, and export an album to save it here.</span></div>
+        <div><span class="k">--</span><span id="savedEmptyMsg">no saved rankings yet. search, rate, and save or export an album.</span></div>
       </div>
       <div class="saved-list" id="savedList"></div>
     </section>
@@ -1364,7 +1375,7 @@ function makeAlbumKey(t,a){return norm(t)+'|'+norm(a)}
 
 function updateSavePrompt(){
   const banner=$('#savePromptBanner');if(!banner)return;
-  const shouldShow=!getSession()&&!savePromptDismissed&&hasExported&&tracks.length>0;
+  const shouldShow=!getSession()&&!savePromptDismissed&&hasExported&&$('#saveOnExport').checked&&tracks.length>0;
   banner.classList.toggle('hide',!shouldShow);
 }
 
@@ -1400,22 +1411,68 @@ function snapshotAlbum(){
   };
 }
 
-let saveTimer=null;
-function scheduleSave(force=false){
-  if(!tracks.length)return;
-  if(!force&&!hasExported)return;
-  clearTimeout(saveTimer);
-  const sess=getSession(),snap=snapshotAlbum();
-  saveTimer=setTimeout(async()=>{
-    if(getSession()?.id!==sess?.id)return;
-    const hKey=getHistKey(sess?.id),hist=readStorage(hKey,[]);
-    const filtered=hist.filter(h=>makeAlbumKey(h.title,h.artist)!==snap.albumKey);
-    filtered.unshift(snap);
-    writeStorage(hKey,filtered.slice(0,60));
-
-    if(sess){try{await pushAllRankings([snap],sess.id)}catch(e){syncError(e);$('#vs').textContent='Saved locally; cloud sync failed. Open account to retry.'}}
-  },180);
+let saveTimer=null,toastSequence=0,saveQueue=Promise.resolve(),saveGeneration=0;
+let autoSaveActive=false;
+async function rankingNotice(message,error=false){
+  const toast=$('#rankingToast');if(!toast)return;
+  const seq=++toastSequence,bar=toast.querySelector('.toast-bar');
+  for(const el of [toast,bar])el.getAnimations().forEach(anim=>anim.cancel());
+  toast.querySelector('.toast-icon').textContent=error?'!':'✓';
+  toast.querySelector('.toast-message').textContent=message;
+  toast.dataset.error=String(error);toast.classList.remove('hide');
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const speed=reduced?0:120,hold=(error?6500:2500)-speed*2;
+  const visible={opacity:1,transform:'translate(-50%,0)'};
+  const hidden={opacity:0,transform:reduced?'translate(-50%,0)':'translate(-50%,24px)'};
+  const play=(el,frames,opts)=>el.animate(frames,{...opts,fill:'forwards'}).finished.catch(()=>{});
+  await play(toast,[hidden,visible],{duration:speed,easing:'cubic-bezier(.15,.8,.2,1)'});
+  if(seq!==toastSequence)return;
+  await play(bar,[{transform:'scaleX(1)'},{transform:'scaleX(0)'}],{duration:hold,easing:'linear'});
+  if(seq!==toastSequence)return;
+  await play(toast,[visible,hidden],{duration:speed,easing:'ease-in'});
+  if(seq!==toastSequence)return;
+  toast.classList.add('hide');
 }
+function saveState(message){$('#rankingSaveState').textContent=message}
+function scheduleSave(force=false){
+  if(!tracks.length||(!force&&(!autoSaveActive||!$('#saveOnExport').checked)))return;
+  clearTimeout(saveTimer);
+  const sess=getSession(),snap=snapshotAlbum(),generation=++saveGeneration;
+  const visible=()=>generation===saveGeneration&&getSession()?.id===sess?.id&&makeAlbumKey(album.title,album.artist)===snap.albumKey;
+  saveState('saving ranking...');
+  const run=()=>{
+    saveQueue=saveQueue.catch(()=>{}).then(async()=>{
+      if(getSession()?.id!==sess?.id)return;
+      if(!force&&(!autoSaveActive||!$('#saveOnExport').checked||generation!==saveGeneration))return;
+      const hKey=getHistKey(sess?.id),hist=readStorage(hKey,[]);
+      const filtered=hist.filter(h=>makeAlbumKey(h.title,h.artist)!==snap.albumKey);filtered.unshift(snap);
+      let localSaved=false;
+      try{localStorage.setItem(hKey,JSON.stringify(filtered.slice(0,60)));localSaved=true}catch(e){}
+      try{
+        if(sess)await pushAllRankings([snap],sess.id);
+        else if(!localSaved)throw new Error('Browser storage unavailable');
+        const msg=sess?'ranking saved to account':'ranking saved on this device';
+        if(visible())saveState(msg);
+        if(force&&visible())rankingNotice(msg);
+      }catch(e){
+        if(sess)syncError(e);
+        const msg=localSaved?'saved locally; cloud sync failed':'ranking could not be saved';
+        if(visible()){saveState(msg);rankingNotice(msg,true)}
+      }
+    });
+    return saveQueue;
+  };
+  if(force)return run();
+  saveTimer=setTimeout(run,180);
+}
+$('#saveOnExport').checked=readStorage('albumRanker_saveOnExport',true)!==false;
+$('#saveOnExport').addEventListener('change',()=>{
+  writeStorage('albumRanker_saveOnExport',$('#saveOnExport').checked);
+  if(!$('#saveOnExport').checked){clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;saveState('automatic saving off')}
+  else saveState('will save on next export');
+  updateSavePrompt();
+});
+$('#saveRankingBtn').onclick=()=>{if(tracks.length)scheduleSave(true)};
 
 async function loadFromSnapshot(snap){
   if(!snap||!Array.isArray(snap.tracks)||!snap.tracks.length)return;
@@ -2400,7 +2457,7 @@ let prevAvgStr='', displayedAvgVal=null, avgCountRaf=null;
 async function setAlbum(title,artist,year,arts,list,my,opts={}){
   const mid=roundStep(scaleMax/2,ratingStep,scaleMax);
   if(coverObjUrl){URL.revokeObjectURL(coverObjUrl);coverObjUrl=''}
-  origCover=null;stopAudition();prevAvgStr='';displayedAvgVal=null;hasExported=false;ratingsDirty=false;
+  origCover=null;stopAudition();prevAvgStr='';displayedAvgVal=null;hasExported=false;ratingsDirty=false;clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;saveState('');
   album={title,artist,year:year||'',releaseDate:opts.releaseDate||'',artUrls:arts.filter(Boolean),img:null};
   tracks=list.map(t=>({...t,rating:opts.preserveRatings?roundStep(t.rating,ratingStep,scaleMax):mid}));
   selected=(typeof opts.selectedIdx==='number'&&tracks[opts.selectedIdx])?opts.selectedIdx:null;
@@ -3074,7 +3131,7 @@ function createRecorder(stream,types,hasAudio,res='1080p'){
   try{const r=new MediaRecorder(stream);return{rec:r,mime:r.mimeType||'video/webm'}}catch(e){}
   return null;
 }
-function setExportBusy(busy){$('#go').disabled=busy;$('#goPhoto').disabled=busy}
+function setExportBusy(busy){$('#go').disabled=busy;$('#goPhoto').disabled=busy;$('#saveRankingBtn').disabled=busy;$('#saveOnExport').disabled=busy}
 
 function scrollToPreviewEl(el){
   if(!el)return;
@@ -3088,7 +3145,9 @@ function scrollToPreviewEl(el){
 
 function onExportSuccess(){
   hasExported=true;
-  scheduleSave(true);
+  autoSaveActive=$('#saveOnExport').checked;
+  if(autoSaveActive)scheduleSave(true);
+  else saveState('export ready — ranking not automatically saved');
   updateSavePrompt();
 }
 
@@ -3423,7 +3482,7 @@ function renderSavedRankings(items){
   $('#savedEmpty').classList.toggle('hide',list.length>0);
   $('#savedEmptyMsg').textContent=(items||[]).length&&!list.length
     ?`no saved albums match "${rawQ}".`
-    :'no saved rankings yet. search, rate, and export an album to save it here.';
+    :'no saved rankings yet. search, rate, and save or export an album.';
   $('#savedList').innerHTML=list.map((snap,idx)=>{
     const key=makeAlbumKey(snap.title,snap.artist);
     const maxS=snap.scaleMax===5?5:10;
@@ -3446,7 +3505,7 @@ function renderSavedRankings(items){
           <div class="saved-avg" style="color:${col}">${avg.toFixed(2)} <span class="dim fs-12">/ ${maxS}</span></div>
           <button type="button" class="btn-file sec toggle-tracks-btn">tracks</button>
           <button type="button" class="btn-file open-saved-btn">open</button>
-          <button type="button" class="btn-file danger del-saved-btn">delete</button>
+          <button type="button" class="btn-file danger del-saved-btn" title="Shift + click to delete without confirmation">delete</button>
         </div>
       </div>
       <div class="saved-tracks hide">
@@ -3501,7 +3560,7 @@ async function handleEmailAuth(endpoint){
 $('#emailAuthForm').addEventListener('submit',e=>{e.preventDefault();handleEmailAuth('signin')});
 $('#emailSignUpBtn').addEventListener('click',()=>handleEmailAuth('signup'));
 $('#accSignOutBtn').onclick=async()=>{
-  try{clearTimeout(saveTimer);const {error}=await authClient.auth.signOut({scope:'local'});if(error)throw error;cloudSession=null;await renderAccountView()}catch(e){accStatus(e.message,true)}
+  try{clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;saveState('');const {error}=await authClient.auth.signOut({scope:'local'});if(error)throw error;cloudSession=null;await renderAccountView()}catch(e){accStatus(e.message,true)}
 };
 
 $('#savedFilter').oninput=()=>renderSavedRankings(cachedAccountList);
@@ -3515,8 +3574,15 @@ $('#savedList').addEventListener('click',async e=>{
     return;
   }
   if(e.target.closest('.del-saved-btn')){
-    cachedAccountList=cachedAccountList.filter(h=>makeAlbumKey(h.title,h.artist)!==key);
-    await deleteSavedRanking(key);
+    const btn=e.target.closest('.del-saved-btn');
+    const snap=cachedAccountList.find(h=>makeAlbumKey(h.title,h.artist)===key);
+    if(!e.shiftKey&&!window.confirm('Delete "'+(snap?.title||'this album')+'" from your saved rankings?'))return;
+    btn.disabled=true;
+    try{
+      if(makeAlbumKey(album.title,album.artist)===key){clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;saveState('')}
+      await saveQueue.catch(()=>{});
+      await deleteSavedRanking(key);
+    }finally{btn.disabled=false}
     return;
   }
   if(e.target.closest('.open-saved-btn')){
@@ -3538,7 +3604,7 @@ syncExportUI();
     await cloudReady();
     authClient.auth.onAuthStateChange((event,session)=>{
       const before=getSession()?.id;cloudSession=session;
-      if(before!==getSession()?.id){clearTimeout(saveTimer);setTimeout(()=>{updateSavePrompt();if(location.hash==='#account')renderAccountView()},0)}
+      if(before!==getSession()?.id){clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;saveState('');setTimeout(()=>{updateSavePrompt();if(location.hash==='#account')renderAccountView()},0)}
     });
     if(returning&&getSession()){safeSetHash('#account');showView('account');return}
   }catch(e){syncError(e)}
@@ -3553,5 +3619,6 @@ syncExportUI();
   }catch(e){}
 })();
 </script>
+<div id="rankingToast" class="hide" role="status" aria-live="polite"><div class="toast-content"><span class="toast-icon" aria-hidden="true">✓</span><span class="toast-message"></span></div><div class="toast-track" aria-hidden="true"><div class="toast-bar"></div></div></div>
 </body>
 </html>
