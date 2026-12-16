@@ -1019,6 +1019,9 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
 .cmp-explorer-tools button.cmp-explorer-close{width:28px;height:28px;min-height:28px;padding:0;flex:none}
 .cmp-wall-view{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab;outline-offset:-2px}
 .cmp-wall-view.dragging,.cmp-wall-view.dragging .cmp-wall-tile{cursor:grabbing}
+.cmp-wall-view.autoscrolling,.cmp-wall-view.autoscrolling .cmp-wall-tile{cursor:all-scroll}
+.cmp-autoscroll-anchor{position:absolute;z-index:5;pointer-events:none;width:28px;height:28px;display:grid;place-items:center;border:1px solid #777;border-radius:50%;background:#fff;color:#111;transform:translate(-50%,-50%);box-shadow:0 1px 4px #0005}
+.cmp-autoscroll-anchor svg{width:23px;height:23px;display:block}
 .cmp-wall{position:absolute;top:0;left:0;transform-origin:0 0;user-select:none}
 .cmp-wall button.cmp-wall-tile{position:absolute;min-height:0;padding:0;border:0;border-radius:0;background:var(--surface);overflow:hidden;display:grid;place-items:center;cursor:pointer;box-shadow:none}
 .cmp-wall-tile img,.cmp-wall-flight img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
@@ -1485,10 +1488,10 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
   <div id="compareView" class="hide">
     <section class="section">
       <h1>compare albums</h1><p class="muted page-intro">Select two saved albums and compare.</p>
-      <div id="cmpDemoControls" class="row hide" style="margin-bottom:var(--space-4);align-items:center"><button type="button" class="btn-file sec" id="cmpDemoToggle" aria-pressed="false">load 80 test albums</button><span class="fs-12 muted" id="cmpDemoNote" role="status"></span></div>
+      <div id="cmpDemoControls" class="row hide" style="margin-bottom:var(--space-4);align-items:center"><button type="button" class="btn-file sec" id="cmpDemoToggle" aria-pressed="false">load 160 test albums</button><span class="fs-12 muted" id="cmpDemoNote" role="status"></span></div>
       <div class="compare-grid" id="compareCards">
-        <div class="compare-card"><div class="cmp-stage" id="cmpStageA"><button class="compare-art" id="cmpArtA" type="button" aria-label="Explore collection for first album" aria-expanded="false" aria-controls="cmpExplorerA"><span>+ select album</span></button><div class="cmp-explorer hide" id="cmpExplorerA" role="group" aria-label="first album collection"><div class="cmp-explorer-tools"><select id="cmpWallSortA" aria-label="Sort album collection"><option value="date">date rated</option><option value="az">A–Z</option><option value="high">highest score</option><option value="low">lowest score</option></select><button class="sec cmp-explorer-close" id="cmpWallCloseA" type="button" aria-label="Close explorer">×</button></div><div class="cmp-wall-view" id="cmpWallViewA" tabindex="0" aria-label="Pan collection by dragging or using arrow keys"><div class="cmp-wall" id="cmpWallA"></div><div class="cmp-wall-empty hide" id="cmpWallEmptyA">no saved albums</div></div><div class="cmp-explorer-foot"><span>drag to explore</span><div class="cmp-wall-zoom" role="group" aria-label="Album explorer zoom"><button class="sec cmp-zoom-btn" id="cmpZoomOutA" type="button" aria-label="Zoom out" title="Zoom out">−</button><button class="sec cmp-zoom-btn" id="cmpZoomInA" type="button" aria-label="Zoom in" title="Zoom in">+</button></div></div></div></div><label class="fs-12 muted" for="cmpA">album 01</label><select id="cmpA" aria-label="First album"><option value="">select album</option></select><div id="cmpInfoA"></div></div>
-        <div class="compare-card"><div class="cmp-stage" id="cmpStageB"><button class="compare-art" id="cmpArtB" type="button" aria-label="Explore collection for second album" aria-expanded="false" aria-controls="cmpExplorerB"><span>+ select album</span></button><div class="cmp-explorer hide" id="cmpExplorerB" role="group" aria-label="second album collection"><div class="cmp-explorer-tools"><select id="cmpWallSortB" aria-label="Sort album collection"><option value="date">date rated</option><option value="az">A–Z</option><option value="high">highest score</option><option value="low">lowest score</option></select><button class="sec cmp-explorer-close" id="cmpWallCloseB" type="button" aria-label="Close explorer">×</button></div><div class="cmp-wall-view" id="cmpWallViewB" tabindex="0" aria-label="Pan collection by dragging or using arrow keys"><div class="cmp-wall" id="cmpWallB"></div><div class="cmp-wall-empty hide" id="cmpWallEmptyB">no saved albums</div></div><div class="cmp-explorer-foot"><span>drag to explore</span><div class="cmp-wall-zoom" role="group" aria-label="Album explorer zoom"><button class="sec cmp-zoom-btn" id="cmpZoomOutB" type="button" aria-label="Zoom out" title="Zoom out">−</button><button class="sec cmp-zoom-btn" id="cmpZoomInB" type="button" aria-label="Zoom in" title="Zoom in">+</button></div></div></div></div><label class="fs-12 muted" for="cmpB">album 02</label><select id="cmpB" aria-label="Second album"><option value="">select album</option></select><div id="cmpInfoB"></div></div>
+        <div class="compare-card"><div class="cmp-stage" id="cmpStageA"><button class="compare-art" id="cmpArtA" type="button" aria-label="Explore collection for first album" aria-expanded="false" aria-controls="cmpExplorerA"><span>+ select album</span></button><div class="cmp-explorer hide" id="cmpExplorerA" role="group" aria-label="first album collection"><div class="cmp-explorer-tools"><select id="cmpWallSortA" aria-label="Sort album collection"><option value="date">date rated</option><option value="az">A–Z</option><option value="high">highest score</option><option value="low">lowest score</option></select><button class="sec cmp-explorer-close" id="cmpWallCloseA" type="button" aria-label="Close explorer">×</button></div><div class="cmp-wall-view" id="cmpWallViewA" tabindex="0" aria-label="Pan by dragging, middle-click autoscroll or arrow keys; zoom with wheel or pinch"><div class="cmp-wall" id="cmpWallA"></div><div class="cmp-wall-empty hide" id="cmpWallEmptyA">no saved albums</div></div><div class="cmp-explorer-foot"><span>drag to explore</span><div class="cmp-wall-zoom" role="group" aria-label="Album explorer zoom"><button class="sec cmp-zoom-btn" id="cmpZoomOutA" type="button" aria-label="Zoom out" title="Zoom out">−</button><button class="sec cmp-zoom-btn" id="cmpZoomInA" type="button" aria-label="Zoom in" title="Zoom in">+</button></div></div></div></div><label class="fs-12 muted" for="cmpA">album 01</label><select id="cmpA" aria-label="First album"><option value="">select album</option></select><div id="cmpInfoA"></div></div>
+        <div class="compare-card"><div class="cmp-stage" id="cmpStageB"><button class="compare-art" id="cmpArtB" type="button" aria-label="Explore collection for second album" aria-expanded="false" aria-controls="cmpExplorerB"><span>+ select album</span></button><div class="cmp-explorer hide" id="cmpExplorerB" role="group" aria-label="second album collection"><div class="cmp-explorer-tools"><select id="cmpWallSortB" aria-label="Sort album collection"><option value="date">date rated</option><option value="az">A–Z</option><option value="high">highest score</option><option value="low">lowest score</option></select><button class="sec cmp-explorer-close" id="cmpWallCloseB" type="button" aria-label="Close explorer">×</button></div><div class="cmp-wall-view" id="cmpWallViewB" tabindex="0" aria-label="Pan by dragging, middle-click autoscroll or arrow keys; zoom with wheel or pinch"><div class="cmp-wall" id="cmpWallB"></div><div class="cmp-wall-empty hide" id="cmpWallEmptyB">no saved albums</div></div><div class="cmp-explorer-foot"><span>drag to explore</span><div class="cmp-wall-zoom" role="group" aria-label="Album explorer zoom"><button class="sec cmp-zoom-btn" id="cmpZoomOutB" type="button" aria-label="Zoom out" title="Zoom out">−</button><button class="sec cmp-zoom-btn" id="cmpZoomInB" type="button" aria-label="Zoom in" title="Zoom in">+</button></div></div></div></div><label class="fs-12 muted" for="cmpB">album 02</label><select id="cmpB" aria-label="Second album"><option value="">select album</option></select><div id="cmpInfoB"></div></div>
       </div>
       <p id="cmpStatus" class="compare-note" role="status"></p>
       <div id="compareDetails" class="hide">
@@ -4311,8 +4314,8 @@ const compareDemoAvailable=location.origin==='https://album-ranker-experimental.
 function makeCompareDemoAlbums(){
  const palettes=[['#22435c','#e5ac74','#c4d5db'],['#963744','#e8b4b4','#341c39'],['#252c33','#d7d2bc','#756e51'],['#b3a354','#353d22','#ede0ab'],['#45406b','#bba8d2','#c17d67'],['#2e675d','#b1dbbf','#143b46'],['#9c573c','#ffd4a0','#4c2832'],['#747b8a','#e1d6cf','#353742'],['#bcb9ab','#7f2539','#c8a46f'],['#344876','#7eafca','#e4dfd4']];
  const first=['Midnight','Quiet','Northern','Golden','Paper','Silver','Soft','Lost','Electric','After'];
- const second=['Horizon','Signals','Garden','Motion','Echoes','Light','Room','Tide'];
- return Array.from({length:80},(_,i)=>{
+ const second=['Horizon','Signals','Garden','Motion','Echoes','Light','Room','Tide','City','Dreams','Sky','River','Waves','Arcade','Bloom','Dawn'];
+ return Array.from({length:160},(_,i)=>{
   const [bg,accent,shade]=palettes[(i*7+Math.floor(i/10))%palettes.length],k=i%6;
   const shapes=[
    '<circle cx="160" cy="160" r="112" fill="'+accent+'"/><circle cx="160" cy="160" r="62" fill="'+shade+'"/><circle cx="160" cy="160" r="28" fill="'+bg+'"/>',
@@ -4328,8 +4331,8 @@ function makeCompareDemoAlbums(){
 }
 function updateCompareDemoControl(){
  $('#cmpDemoControls').classList.toggle('hide',!compareDemoAvailable);
- const btn=$('#cmpDemoToggle');btn.textContent=compareDemoEnabled?'remove test albums':'load 80 test albums';btn.setAttribute('aria-pressed',String(compareDemoEnabled));
- $('#cmpDemoNote').textContent=compareDemoEnabled?'80 sample albums · temporary, not saved to account':'';
+ const btn=$('#cmpDemoToggle');btn.textContent=compareDemoEnabled?'remove test albums':'load 160 test albums';btn.setAttribute('aria-pressed',String(compareDemoEnabled));
+ $('#cmpDemoNote').textContent=compareDemoEnabled?'160 sample albums · temporary, not saved to account':'';
 }
 function populateCompareOptions(){
  const demo=compareDemoAvailable&&compareDemoEnabled?(compareDemoCache||(compareDemoCache=makeCompareDemoAlbums())):[];
@@ -4365,16 +4368,23 @@ function sortedCompareWall(){
  return compareItems.slice().sort((a,b)=>cmpWallSort==='az'?tie(a,b):cmpWallSort==='high'?cmpStats(b).avg-cmpStats(a).avg||tie(a,b):cmpWallSort==='low'?cmpStats(a).avg-cmpStats(b).avg||tie(a,b):date(b)-date(a)||tie(a,b));
 }
 function compareWallLayout(n,size,gap){
- const cols=Math.max(1,Math.ceil(Math.sqrt(n))),rows=Math.ceil(n/cols),step=size+gap,pad=gap+4;
- const width=cols*step-gap+(rows>1?step/2:0)+pad*2,height=Math.max(0,rows*step-gap)+pad*2;
- const tiles=Array.from({length:n},(_,i)=>{
-  const row=Math.floor(i/cols),col=i%cols,len=Math.min(cols,n-row*cols);
-  return {x:pad+col*step+(row%2)*step/2+(cols-len)*step/2,y:pad+row*step};
+ const step=size+gap,pad=gap+4;
+ if(!n)return {width:pad*2,height:pad*2,tiles:[]};
+ // Balanced brick rows: distribute incomplete rows throughout the wall instead of leaving a sparse last row.
+ const rows=Math.max(1,Math.round(Math.sqrt(n))),base=Math.floor(n/rows),extra=n%rows;
+ const counts=Array(rows).fill(base),order=[...Array(rows).keys()].sort((a,b)=>(a%2)-(b%2)||a-b);
+ for(let i=0;i<extra;i++)counts[order[i]]++;
+ const raw=[];let left=Infinity,right=-Infinity;
+ counts.forEach((count,row)=>{
+  // Alternate the half-step lattice. Centre each row on the nearest matching lattice point.
+  const stagger=(row%2)/2,start=(Math.round(-(count-1)/2-stagger)+stagger)*step;
+  for(let col=0;col<count;col++){const x=start+col*step;raw.push({x,y:pad+row*step});left=Math.min(left,x);right=Math.max(right,x+size)}
  });
- return {width,height,tiles};
+ return {width:right-left+pad*2,height:(rows-1)*step+size+pad*2,tiles:raw.map(p=>({x:p.x-left+pad,y:p.y}))};
 }
 const CMP_ZOOM_MAX=2.5,CMP_ZOOM_STEP=1.25;
-function compareZoomMin(vw,vh,ww,wh){return Math.max(.001,Math.min(1,vw/Math.max(1,ww),vh/Math.max(1,wh)))}
+function compareZoomMin(vw,vh,ww,wh){return Math.max(.001,Math.min(.55,vw/Math.max(1,ww),vh/Math.max(1,wh)))}
+function compareInitialZoom(n,vw,size,gap){return n<=9?.8:Math.max(.5,Math.min(.8,vw/Math.max(1,(size+gap)*6.5)))}
 function compareCameraBound(p,view,world){return world<=view?(view-world)/2:Math.max(view-world,Math.min(0,p))}
 function updateCompareZoomButtons(x){
  const st=cmpExplorerState[x],v=$('#cmpWallView'+x),w=$('#cmpWall'+x),min=compareZoomMin(v.clientWidth,v.clientHeight,st.layout?.width||0,st.layout?.height||0),blocked=!st.open||!!st.flight||!w.children.length;
@@ -4431,17 +4441,35 @@ function drawCompareWall(x,recenter=false){
  $('#cmpWallEmpty'+x).classList.toggle('hide',!!items.length);
  const own=$('#cmp'+x).value,other=$('#cmp'+(x==='A'?'B':'A')).value;
  for(const t of w.children){t.disabled=!!other&&t.dataset.albumKey===other;t.setAttribute('aria-pressed',String(t.dataset.albumKey===own));t.setAttribute('aria-label',t.dataset.albumName+(t.disabled?' (selected in other album slot)':''));}
+ if(st.zoom===null)st.zoom=compareInitialZoom(items.length,v.clientWidth,size,gap);
  if(items.length&&v.clientWidth>0&&v.clientHeight>0)st.zoom=Math.max(compareZoomMin(v.clientWidth,v.clientHeight,st.layout?.width||0,st.layout?.height||0),Math.min(CMP_ZOOM_MAX,st.zoom));
  if(recenter)centerCompareWall(x);else panCompareWall(x,st.x,st.y);
  updateCompareZoomButtons(x);
 }
 function openCompareExplorer(x){
- const st=cmpExplorerState[x];if(st.open)return;st.open=true;st.epoch++;st.zoom=0;st.layoutKey='';
+ const st=cmpExplorerState[x];if(st.open)return;st.open=true;st.epoch++;st.zoom=null;st.layoutKey='';
  $('#cmpExplorer'+x).classList.remove('hide');$('#cmpArt'+x).setAttribute('aria-expanded','true');$('#cmpArt'+x).tabIndex=-1;$('#cmpWallSort'+x).value=cmpWallSort;
  drawCompareWall(x,true);$('#cmpWallView'+x).focus({preventScroll:true});
 }
+function stopCompareAutoscroll(x){
+ const st=cmpExplorerState[x];if(!st.middle)return;
+ cancelAnimationFrame(st.middle.frame);st.middle.marker.remove();st.middle=null;
+ $('#cmpWallView'+x).classList.remove('autoscrolling');
+}
+function startCompareAutoscroll(x,cx,cy){
+ const st=cmpExplorerState[x],v=$('#cmpWallView'+x);if(!st.open||st.flight)return;
+ for(const k of ['A','B'])stopCompareAutoscroll(k);
+ const r=v.getBoundingClientRect(),marker=document.createElement('span');marker.className='cmp-autoscroll-anchor';marker.setAttribute('aria-hidden','true');marker.style.left=(cx-r.left)+'px';marker.style.top=(cy-r.top)+'px';
+ marker.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l-3 4h6zM12 22l-3-4h6zM2 12l4-3v6zM22 12l-4-3v6z"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/></svg>';
+ v.append(marker);v.classList.add('autoscrolling');st.drag=null;v.classList.remove('dragging');
+ const m={cx,cy,mx:cx,my:cy,marker,frame:0,last:0};st.middle=m;
+ const velocity=d=>Math.sign(d)*Math.min(1400,Math.max(0,Math.abs(d)-9)*6);
+ const tick=now=>{if(st.middle!==m)return;const dt=m.last?Math.min(.04,(now-m.last)/1000):0;m.last=now;
+  panCompareWall(x,st.x-velocity(m.mx-m.cx)*dt,st.y-velocity(m.my-m.cy)*dt);m.frame=requestAnimationFrame(tick)};
+ m.frame=requestAnimationFrame(tick);
+}
 function closeCompareExplorer(x,focus=false){
- const st=cmpExplorerState[x];st.epoch++;st.open=false;st.drag=null;st.pinch=null;st.touches?.clear();st.middle=null;st.x=st.y=0;st.zoom=1;st.layoutKey='';
+ const st=cmpExplorerState[x];st.epoch++;st.open=false;st.drag=null;st.pinch=null;st.touches?.clear();stopCompareAutoscroll(x);st.x=st.y=0;st.zoom=1;st.layoutKey='';
  if(st.flight){st.flight.getAnimations().forEach(a=>a.cancel());st.flight.remove();st.flight=null}
  $('#cmpStage'+x).classList.remove('zooming');$('#cmpWallView'+x).classList.remove('dragging');
  $('#cmpExplorer'+x).classList.add('hide');$('#cmpWall'+x).replaceChildren();$('#cmpArt'+x).setAttribute('aria-expanded','false');$('#cmpArt'+x).tabIndex=0;
@@ -4450,7 +4478,7 @@ function closeCompareExplorer(x,focus=false){
 function closeAllCompareExplorers(){for(const x of ['A','B'])closeCompareExplorer(x)}
 function refreshCompareExplorers(){for(const x of ['A','B'])drawCompareWall(x)}
 async function selectCompareWallAlbum(x,tile){
- const st=cmpExplorerState[x],key=tile.dataset.albumKey,other=x==='A'?'B':'A';if(!st.open||st.flight||tile.disabled||!key||key===$('#cmp'+other).value)return;
+ const st=cmpExplorerState[x],key=tile.dataset.albumKey,other=x==='A'?'B':'A';if(!st.open||st.flight||st.middle||tile.disabled||!key||key===$('#cmp'+other).value)return;
  if(!compareItems.some(s=>cmpKey(s)===key))return;
  const stage=$('#cmpStage'+x),a=tile.getBoundingClientRect(),b=stage.getBoundingClientRect(),epoch=st.epoch;
  // Reserve the selected value immediately, so the other open explorer disables it in place.
@@ -4475,25 +4503,29 @@ for(const x of ['A','B']){
  const pinchGeometry=()=>{const [a,b]=[...st.touches.values()],r=v.getBoundingClientRect();return {dist:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top}};
  v.addEventListener('pointerdown',e=>{
   if(st.flight)return;
-  if(e.button===1){e.preventDefault();st.middle=st.middle?null:{x:e.clientX,y:e.clientY};v.classList.toggle('dragging',!!st.middle);return}
-  if(e.button!==0)return;
-  if(st.middle){st.middle=null;v.classList.remove('dragging');return}
+  if(e.button!==0||st.middle)return;
   if(e.pointerType==='touch'){st.touches.set(e.pointerId,{x:e.clientX,y:e.clientY});v.setPointerCapture(e.pointerId);if(st.touches.size>=2){st.drag=null;st.pinch=pinchGeometry();return}}
   if(st.drag)return;
   st.drag={id:e.pointerId,px:e.clientX,py:e.clientY,x:st.x,y:st.y,tile:e.target.closest('.cmp-wall-tile'),moved:false};v.setPointerCapture(e.pointerId)
  });
  v.addEventListener('pointermove',e=>{
-  if(st.middle&&e.pointerType==='mouse'){panCompareWall(x,st.x+(e.clientX-st.middle.x),st.y+(e.clientY-st.middle.y));st.middle={x:e.clientX,y:e.clientY};return}
   if(st.touches.has(e.pointerId)){st.touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(st.pinch&&st.touches.size>=2){const next=pinchGeometry(),prev=st.pinch;zoomCompareWall(x,next.dist/prev.dist,prev.x,prev.y);panCompareWall(x,st.x+next.x-prev.x,st.y+next.y-prev.y);st.pinch=next;return}}
   const d=st.drag;if(!d||d.id!==e.pointerId)return;const dx=e.clientX-d.px,dy=e.clientY-d.py;if(Math.hypot(dx,dy)>5)d.moved=true;if(d.moved){v.classList.add('dragging');panCompareWall(x,d.x+dx,d.y+dy)}
  });
  const end=e=>{st.touches.delete(e.pointerId);if(st.pinch){if(st.touches.size<2)st.pinch=null;return}const d=st.drag;if(!d||d.id!==e.pointerId)return;st.drag=null;v.classList.remove('dragging');if(e.type==='pointerup'&&!d.moved&&d.tile)selectCompareWallAlbum(x,d.tile)};
  v.addEventListener('pointerup',end);v.addEventListener('pointercancel',end);v.addEventListener('lostpointercapture',end);
  v.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault()});
- v.addEventListener('pointerleave',()=>{if(st.middle){st.middle=null;v.classList.remove('dragging')}});
+ // Use mouse events for wheel-button activation: prevent browser-native autoscroll before it can take over.
+ document.addEventListener('mousedown',e=>{
+  const inside=v.contains(e.target);
+  if(st.middle){stopCompareAutoscroll(x);if(inside){e.preventDefault();e.stopPropagation()}return}
+  if(e.button===1&&inside&&st.open&&!st.flight){e.preventDefault();e.stopPropagation();startCompareAutoscroll(x,e.clientX,e.clientY)}
+ },true);
+ document.addEventListener('mousemove',e=>{if(st.middle){st.middle.mx=e.clientX;st.middle.my=e.clientY}},{passive:true});
+ window.addEventListener('blur',()=>stopCompareAutoscroll(x));
  v.addEventListener('click',e=>{const t=e.target.closest('.cmp-wall-tile');if(e.detail===0&&t)selectCompareWallAlbum(x,t)});
  v.addEventListener('wheel',e=>{e.preventDefault();if(st.flight)return;const unit=e.deltaMode===1?16:e.deltaMode===2?v.clientHeight:1,r=v.getBoundingClientRect();zoomCompareWall(x,Math.exp(-Math.max(-150,Math.min(150,e.deltaY*unit))*.008),e.clientX-r.left,e.clientY-r.top)},{passive:false});
- $('#cmpExplorer'+x).addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();if(st.flight)renderCompare(true);closeCompareExplorer(x,true);return}if(e.target.tagName==='SELECT'||st.flight)return;if(e.key==='+'||e.key==='='||e.key==='-'||e.key==='−'){e.preventDefault();zoomCompareWall(x,e.key==='-'||e.key==='−'?1/CMP_ZOOM_STEP:CMP_ZOOM_STEP);return}const d={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}[e.key];if(d){e.preventDefault();panCompareWall(x,st.x+d[0],st.y+d[1])}});
+ $('#cmpExplorer'+x).addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();if(st.middle){stopCompareAutoscroll(x);return}if(st.flight)renderCompare(true);closeCompareExplorer(x,true);return}if(e.target.tagName==='SELECT'||st.flight)return;if(e.key==='+'||e.key==='='||e.key==='-'||e.key==='−'){e.preventDefault();zoomCompareWall(x,e.key==='-'||e.key==='−'?1/CMP_ZOOM_STEP:CMP_ZOOM_STEP);return}const d={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}[e.key];if(d){e.preventDefault();panCompareWall(x,st.x+d[0],st.y+d[1])}});
  v.addEventListener('focusin',e=>{const t=e.target.closest('.cmp-wall-tile');if(!t||st.flight)return;const a=t.getBoundingClientRect(),b=v.getBoundingClientRect();panCompareWall(x,st.x+Math.max(0,b.left-a.left+3)-Math.max(0,a.right-b.right+3),st.y+Math.max(0,b.top-a.top+3)-Math.max(0,a.bottom-b.bottom+3))});
 }
 window.addEventListener('resize',()=>{for(const x of ['A','B'])drawCompareWall(x,true)},{passive:true});
