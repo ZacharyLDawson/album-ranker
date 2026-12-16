@@ -19,6 +19,7 @@ Rate your favourite albums, compare rankings and create shareable videos and ima
 - **Discography rankings:** Rank an artist's albums from your collection, discover unrated releases with session caching, switch between /10 and /5, and export custom discography photos.
 - **Sharing:** Preview, download or create share links for exports, with social embeds, estimated file sizes and adaptive video compression.
 - **My rankings:** Google or email sign-in, cloud synchronisation, favourites, search, sorting, highest-rated albums and tracks, and rating distributions.
+- **Social profiles:** Unique account-linked usernames, private or public profiles, exact username lookup, shareable profile links, opt-in album sharing, approved follows, mutual music taste comparison, blocking and reporting.
 - **Personalisation:** Dark (default), light and system themes, rating and export defaults, optional automatic saving, animated save notifications, reduced motion and unfinished ranking recovery.
 - **Interface:** Responsive terminal-style design, animated contextual navigation, odometer scores, smooth collection sorting and custom deletion confirmations (Shift + click to bypass).
 
@@ -28,6 +29,7 @@ Rate your favourite albums, compare rankings and create shareable videos and ima
 2. Rate the tracks and optionally customise the soundtrack.
 3. Choose your export settings, then generate, preview, download or share your ranking.
 4. Sign in to sync your collection, compare albums and explore artist discographies.
+5. Choose a username to set up your account profile, then select which albums to share and manage privacy and follow requests.
 
 ## Technology
 
