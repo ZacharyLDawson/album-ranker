@@ -994,6 +994,13 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
   .deck-meta{min-width:0}
 }
 
+
+/* Compare selection only: pairwise scroll-triggered cascade, same timing as rating rows. */
+#cmpTracks .cmp-bar i{animation:none}
+#cmpTracks .cmp-row.cmp-enter{opacity:0;transform:translateY(8px)}
+#cmpTracks .cmp-row.cmp-enter.in-view{animation:uiFadeSlideUp .32s cubic-bezier(.22,1,.36,1) var(--row-delay,0ms) forwards}
+@media(prefers-reduced-motion:reduce){#cmpTracks .cmp-row.cmp-enter{opacity:1;transform:none;animation:none!important}}
+:root[data-motion="reduce"] #cmpTracks .cmp-row.cmp-enter{opacity:1;transform:none;animation:none!important}
 </style>
 </head>
 <body>
@@ -1647,7 +1654,7 @@ function showView(view,opts={}){
   const order=['ranker','compare','account','settings'];
   if(!order.includes(view))view='ranker';
   const previous=currentView,changed=previous!==view;currentView=view;
-  if(changed)cancelAlbumAutoScroll();
+  if(changed){cancelAlbumAutoScroll();if(previous==='compare')finishCompareCascade();}
   for(const name of order){
     const el=$('#'+name+'View');
     if(changed||name!==view)el.classList.remove('view-enter-left','view-enter-right','view-enter-tab');
@@ -3163,9 +3170,9 @@ function getVinylSurface(){
   }
   g.fillStyle=light;g.fillRect(0,0,S,S);
   // Fine concentric grooves with subtle track-band accents and a dark groove edge.
-  const count=27;
+  const count=8;
   for(let i=0;i<count;i++){
-    const r=R*(.375+.584*i/(count-1)),major=i%5===0;
+    const r=R*(.375+.584*i/(count-1)),major=i%3===0;
     g.beginPath();g.arc(C,C,r+1.8,0,Math.PI*2);g.lineWidth=2.2;g.strokeStyle='rgba(0,0,0,.20)';g.stroke();
     g.beginPath();g.arc(C,C,r,0,Math.PI*2);g.lineWidth=major?3.4:2.1;g.strokeStyle=major?'rgba(255,255,255,.14)':'rgba(255,255,255,.085)';g.stroke();
   }
@@ -4023,9 +4030,30 @@ function cmpTracks(s){return (s.tracks||[]).map((t,i)=>({name:t.name||'untitled'
 function cmpStats(s){const ts=cmpTracks(s),scores=ts.map(t=>t.score);return{count:scores.length,avg:scores.reduce((a,b)=>a+b,0)/(scores.length||1),high:scores.length?Math.max(...scores):0,low:scores.length?Math.min(...scores):0,perfect:scores.filter(x=>x>=10).length}}
 function selectedComparison(){return ['A','B'].map(x=>compareItems.find(s=>cmpKey(s)===$('#cmp'+x).value))}
 async function refreshCompare(){const n=++compareLoadId,uid=getSession()?.id;$('#cmpStatus').textContent='loading saved rankings...';const list=await syncAccountRankings();if(n!==compareLoadId||getSession()?.id!==uid)return;compareItems=list.filter(x=>x.tracks?.length);const opts='<option value="">select album</option>'+compareItems.slice().sort((a,b)=>String(a.title).localeCompare(String(b.title))).map(s=>`<option value="${esc(cmpKey(s))}">${s.favorite?'★ ':''}${esc(s.title)} — ${esc(s.artist||'unknown artist')}</option>`).join('');for(const x of ['A','B']){const el=$('#cmp'+x),old=el.value;el.innerHTML=opts;if(compareItems.some(s=>cmpKey(s)===old))el.value=old;else el.value=''}renderCompare()}
+let compareCascadeObserver=null,compareCascadeTimer=null;
+function finishCompareCascade(){
+ if(compareCascadeObserver){compareCascadeObserver.disconnect();compareCascadeObserver=null}
+ clearTimeout(compareCascadeTimer);
+ document.querySelectorAll('#cmpTracks .cmp-enter').forEach(el=>{el.classList.remove('cmp-enter','in-view');el.style.removeProperty('--row-delay')});
+}
+function observeCompareCascade(){
+ const cells=Array.from(document.querySelectorAll('#cmpTracks .cmp-row')),pairs=[];
+ for(let i=0;i<cells.length;i+=2){const pair=cells.slice(i,i+2);pairs.push(pair);pair.forEach(el=>el.classList.add('cmp-enter'))}
+ const reveal=(pair,delay)=>pair.forEach(el=>{el.style.setProperty('--row-delay',delay+'ms');el.classList.add('in-view')});
+ if(!('IntersectionObserver' in window)){pairs.forEach((pair,i)=>reveal(pair,Math.min(i,24)*25));return}
+ const lookup=new Map(pairs.map(pair=>[pair[0],pair]));let batch=0;
+ compareCascadeObserver=new IntersectionObserver(entries=>{
+   if(!compareCascadeObserver)return;
+   entries.filter(e=>e.isIntersecting).sort((a,b)=>cells.indexOf(a.target)-cells.indexOf(b.target)).forEach(e=>{
+     compareCascadeObserver.unobserve(e.target);reveal(lookup.get(e.target),Math.min(batch++,24)*25);
+     clearTimeout(compareCascadeTimer);compareCascadeTimer=setTimeout(()=>{batch=0},80);
+   });
+ },{threshold:.06,rootMargin:'0px 0px -12px 0px'});
+ pairs.forEach(pair=>compareCascadeObserver.observe(pair[0]));
+}
 function orderedComparison(s){const tracks=cmpTracks(s);if($('#cmpOrder').value==='score')tracks.sort((a,b)=>b.score-a.score||a.index-b.index);return tracks}
 function clearComparisonPreview(){++cmpExportGeneration;if(cmpPreview?.objectUrl)URL.revokeObjectURL(cmpPreview.objectUrl);cmpPreview=null;$('#cmpPhotoPreview').removeAttribute('src');$('#cmpDownload').removeAttribute('href');$('#cmpPreviewPanel').classList.add('hide');$('#cmpShareStatus').textContent='';$('#cmpExportStatus').textContent='';$('#cmpShare').disabled=false;}
-function renderCompare(){const pair=selectedComparison();const renderKey=JSON.stringify([getSession()?.id||'guest',$('#cmpOrder').value,...pair.map(s=>s?[cmpKey(s),s.updatedAt,s.scaleMax,s.tracks?.map(t=>[t.name,t.rating]),s.artUrls?.[0]]:null)]);if(renderKey!==cmpRenderKey){cmpRenderKey=renderKey;clearComparisonPreview()}for(let i=0;i<2;i++){const x=i?'B':'A',s=pair[i],art=$('#cmpArt'+x),info=$('#cmpInfo'+x);art.innerHTML=s?`${s.artUrls?.[0]?`<img src="${esc(s.artUrls[0])}" alt="${esc(s.title)} cover">`:'<span>no cover</span>'}<span class="art-hint">change album</span>`:'<span>+ select album</span>';info.innerHTML=s?`<div class="compare-name">${esc(s.title)}</div><div class="fs-12 muted">${esc([s.artist,s.year].filter(Boolean).join(' · '))}</div><div class="cmp-score" style="color:${ratingColor(cmpStats(s).avg,10)}">${cmpStats(s).avg.toFixed(2)} <span class="fs-12 muted">/ 10</span></div>`:'';const other=pair[1-i];for(const opt of $('#cmp'+x).options)opt.disabled=!!other&&opt.value===cmpKey(other)}
+function renderCompare(cascadeEntrance=false){finishCompareCascade();const pair=selectedComparison();const renderKey=JSON.stringify([getSession()?.id||'guest',$('#cmpOrder').value,...pair.map(s=>s?[cmpKey(s),s.updatedAt,s.scaleMax,s.tracks?.map(t=>[t.name,t.rating]),s.artUrls?.[0]]:null)]);const selectionChanged=renderKey!==cmpRenderKey;if(selectionChanged){cmpRenderKey=renderKey;clearComparisonPreview()}for(let i=0;i<2;i++){const x=i?'B':'A',s=pair[i],art=$('#cmpArt'+x),info=$('#cmpInfo'+x);art.innerHTML=s?`${s.artUrls?.[0]?`<img src="${esc(s.artUrls[0])}" alt="${esc(s.title)} cover">`:'<span>no cover</span>'}<span class="art-hint">change album</span>`:'<span>+ select album</span>';info.innerHTML=s?`<div class="compare-name">${esc(s.title)}</div><div class="fs-12 muted">${esc([s.artist,s.year].filter(Boolean).join(' · '))}</div><div class="cmp-score" style="color:${ratingColor(cmpStats(s).avg,10)}">${cmpStats(s).avg.toFixed(2)} <span class="fs-12 muted">/ 10</span></div>`:'';const other=pair[1-i];for(const opt of $('#cmp'+x).options)opt.disabled=!!other&&opt.value===cmpKey(other)}
  const ready=pair.every(Boolean)&&cmpKey(pair[0])!==cmpKey(pair[1]);$('#compareDetails').classList.toggle('hide',!ready);$('#cmpStatus').textContent=compareItems.length<2?'Save at least two different albums to compare them.':ready?'':'Select two different saved albums.';if(!ready)return;
  const [a,b]=pair.map(cmpStats);const metrics=[['tracks rated','count',false],['highest score','high',true],['lowest score','low',true],['perfect scores','perfect',false]];
  const metricVal=(s,k,dec)=>`<b${dec?` class="cmp-score" style="color:${ratingColor(s[k],10)}"`:''}>${dec?s[k].toFixed(1):s[k]}</b>`;
@@ -4033,8 +4061,9 @@ function renderCompare(){const pair=selectedComparison();const renderKey=JSON.st
  const lists=pair.map(orderedComparison),max=Math.max(...lists.map(x=>x.length));
  const cell=(t,j)=>!t?'<div class="cmp-row muted"><span>—</span><span>—</span><span>—</span></div>':`<div class="cmp-row"><span class="dim">${j+1}</span><span class="cmp-row-name">${esc(t.name)}<span class="cmp-bar"><i style="width:${t.score*10}%;background:${ratingColor(t.score)}"></i></span></span><span class="cmp-val cmp-score" style="color:${ratingColor(t.score)}">${t.score.toFixed(1)}</span></div>`;
  updateCollectionEstimates();$('#cmpTracks').innerHTML=pair.map(s=>`<h3 class="cmp-list-heading">${esc(s.title)}</h3>`).join('')+Array.from({length:max},(_,j)=>cell(lists[0][j],j)+cell(lists[1][j],j)).join('');
+ if(cascadeEntrance&&selectionChanged&&currentView==='compare'&&!motionReduced())observeCompareCascade();
 }
-for(const x of ['A','B']){$('#cmp'+x).onchange=renderCompare;$('#cmpArt'+x).onclick=()=>{const el=$('#cmp'+x);el.focus();try{el.showPicker()}catch(e){}}}$('#cmpOrder').onchange=renderCompare;$('#cmpIncludeStats').onchange=()=>{clearComparisonPreview();updateCollectionEstimates()};
+for(const x of ['A','B']){$('#cmp'+x).onchange=()=>renderCompare(true);$('#cmpArt'+x).onclick=()=>{const el=$('#cmp'+x);el.focus();try{el.showPicker()}catch(e){}}}$('#cmpOrder').onchange=()=>renderCompare();$('#cmpIncludeStats').onchange=()=>{clearComparisonPreview();updateCollectionEstimates()};
 for(const id of ['cmpAspect','cmpRes','cmpBg','cmpCustom'])$('#'+id).addEventListener('change',()=>{$('#cmpCustom').classList.toggle('hide',$('#cmpBg').value!=='custom');clearComparisonPreview()});
 
 function cmpCover(url){return new Promise(resolve=>{if(!url)return resolve(null);const img=new Image();img.crossOrigin='anonymous';const timeout=setTimeout(()=>resolve(null),3500);img.onload=()=>{clearTimeout(timeout);resolve(img)};img.onerror=()=>{clearTimeout(timeout);resolve(null)};img.src=url})}
