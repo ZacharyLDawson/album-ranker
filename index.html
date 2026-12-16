@@ -4820,7 +4820,7 @@ const arSocial = (()=>{
   visible('FeedSection',true);el('FeedRefresh').disabled=false;
   const accepted=new Set((Array.isArray(data.outgoing)?data.outgoing:[]).filter(f=>f.status==='accepted'&&valid(f.username)).map(f=>f.username));
   const feed=(Array.isArray(data.feed)?data.feed:[]).filter(f=>f&&accepted.has(f.username)&&f.snapshot&&typeof f.snapshot==='object'&&typeof f.snapshot.title==='string'&&f.snapshot.score!=null&&Number.isFinite(Number(f.snapshot.score))&&Number(f.snapshot.score)>=0&&Number(f.snapshot.score)<=10).sort((a,b)=>(Date.parse(b.published_at)||0)-(Date.parse(a.published_at)||0)).slice(0,50);
-  const signature=JSON.stringify(feed);el('FeedStatus').textContent=feed.length?'':accepted.size?'No shared rankings yet.':'Follow a user and wait for their approval to see their rankings here.';
+  const signature=JSON.stringify(feed);el('FeedStatus').textContent=feed.length?'':accepted.size?'No new rankings since you followed. Visit their profiles for older rankings.':'Follow a user and wait for their approval to see new rankings here.';
   if(signature===feedSignature){queueRatingRolls(el('FeedRows'));return}
   feedSignature=signature;clear('FeedRows');const frag=document.createDocumentFragment();
   feed.forEach((f,i)=>{const a=f.snapshot,r=albumRow(frag,{...a,published_at:f.published_at},[],i,'feed:'+f.username),info=r.querySelector('.ar-social-album-info'),meta=node('div',null,'fs-12 muted'),link=node('a','@'+f.username,'ar-feed-user');
