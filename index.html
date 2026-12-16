@@ -1769,7 +1769,7 @@ function getCloudBackend(){
   };
 }
 const authClient=window.supabase?.createClient(DEFAULT_SUPABASE_URL,DEFAULT_SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const AUTH_REDIRECT='https://zacharyldawson.github.io/album-ranker/';
+const AUTH_REDIRECT=window.location.origin==='https://album-ranker-experimental.pages.dev'?'https://album-ranker-experimental.pages.dev/':'https://zacharyldawson.github.io/album-ranker/';
 let cloudSession=null;
 function getSession(){return cloudSession?.user?.id?{mode:'cloud',id:cloudSession.user.id,email:cloudSession.user.email,token:cloudSession.access_token}:null}
 localStorage.removeItem(STORAGE_SESSION);
