@@ -835,7 +835,7 @@ body>main.container{flex:1 0 auto}
   .cli-logo{white-space:nowrap;flex-shrink:0}
   .topbar{will-change:transform}
   .search-nav-group{--workflow-width:calc(18ch + 48px);display:block;flex:none;overflow:hidden;height:30px}
-  .search-nav-strip{display:flex;align-items:center;gap:0;height:30px;width:max-content;transform:translate3d(var(--workflow-width),0,0);transition:transform var(--album-transition-ms,210ms) cubic-bezier(.2,.75,.25,1);will-change:transform}
+  .search-nav-strip{display:flex;align-items:center;gap:0;height:30px;width:max-content;transform:translate3d(var(--workflow-width),0,0);transition:transform var(--album-transition-ms,650ms) cubic-bezier(.3,.1,.25,1);will-change:transform}
   .search-nav-group.revealed .search-nav-strip{transform:translate3d(0,0,0)}
   .search-nav-strip>a{margin-right:8px;flex:none}
   .search-nav-strip>span{flex:none}
@@ -1557,18 +1557,29 @@ function safeSetHash(hash){
   }
 }
 
-const ALBUM_TRANSITION_MS=210;
-let currentView='ranker',navRevealUntil=0,albumScrollRaf=0;
+const ALBUM_TRANSITION_MS=650;
+let currentView='ranker',navRevealUntil=0,albumScrollRaf=0,albumNavStrip=null;
 document.documentElement.style.setProperty('--album-transition-ms',ALBUM_TRANSITION_MS+'ms');
-// Match the header's cubic-bezier(.2,.75,.25,1) curve exactly.
+// Shared, gentler cubic-bezier(.3,.1,.25,1) for album scroll and header reveal.
 function albumTransitionEase(progress){
   if(progress<=0)return 0;if(progress>=1)return 1;
   const bez=(t,a,b)=>3*(1-t)*(1-t)*t*a+3*(1-t)*t*t*b+t*t*t;
   let lo=0,hi=1;
-  for(let i=0;i<16;i++){const mid=(lo+hi)/2;if(bez(mid,.2,.25)<progress)lo=mid;else hi=mid}
-  return bez((lo+hi)/2,.75,1);
+  for(let i=0;i<16;i++){const mid=(lo+hi)/2;if(bez(mid,.3,.25)<progress)lo=mid;else hi=mid}
+  return bez((lo+hi)/2,.1,1);
 }
-function cancelAlbumAutoScroll(){if(albumScrollRaf){cancelAnimationFrame(albumScrollRaf);albumScrollRaf=0;syncWorkflowNav()}}
+function finishAlbumNavReveal(){
+  if(!albumNavStrip)return;
+  albumNavStrip.style.removeProperty('transform');
+  albumNavStrip.style.removeProperty('transition');
+  albumNavStrip=null;
+}
+function cancelAlbumAutoScroll(){
+  if(albumScrollRaf||albumNavStrip){
+    if(albumScrollRaf)cancelAnimationFrame(albumScrollRaf);
+    albumScrollRaf=0;syncWorkflowNav();finishAlbumNavReveal();
+  }
+}
 window.addEventListener('wheel',cancelAlbumAutoScroll,{passive:true});
 window.addEventListener('touchstart',cancelAlbumAutoScroll,{passive:true});
 window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key))cancelAlbumAutoScroll()});
@@ -1581,22 +1592,32 @@ function sectionScrollTop(section){
 function scrollToLoadedAlbum(my){
   cancelAlbumAutoScroll();
   const duration=motionReduced()?0:ALBUM_TRANSITION_MS;
-  // Reserve the preview-render quiet window before the first animation frame.
-  if(duration)navRevealUntil=Math.max(navRevealUntil,performance.now()+duration+80);
   const target=()=>sectionScrollTop($('#album'));
   if(!duration){syncWorkflowNav();window.scrollTo({top:target(),behavior:'instant'});return}
+  // Keep expensive export preview work out of the shared animation window.
+  navRevealUntil=Math.max(navRevealUntil,performance.now()+duration+80);
   albumScrollRaf=requestAnimationFrame(start=>{
     albumScrollRaf=0;if(my!==loadId||currentView!=='ranker'){syncWorkflowNav();return}
     const from=window.scrollY,to=target();
+    const group=$('#workflowNav'),strip=group.closest('.search-nav-strip');
+    // Drive the composited header strip and scroll from one clock, not two transitions.
+    if(strip&&window.innerWidth>760&&!group.classList.contains('revealed')&&tracks.length&&!$('#album').classList.contains('hide')){
+      albumNavStrip=strip;strip.style.transition='none';
+      strip.style.transform='translate3d(var(--workflow-width),0,0)';
+    }
     syncWorkflowNav();
     navRevealUntil=Math.max(navRevealUntil,performance.now()+duration+80);
     function step(now){
-      albumScrollRaf=0;if(my!==loadId||currentView!=='ranker')return;
-      const p=Math.min(1,Math.max(0,(now-start)/duration));
-      window.scrollTo({top:from+(to-from)*albumTransitionEase(p),behavior:'instant'});
+      albumScrollRaf=0;
+      if(my!==loadId||currentView!=='ranker'){syncWorkflowNav();finishAlbumNavReveal();return}
+      const p=motionReduced()?1:Math.min(1,Math.max(0,(now-start)/duration)),eased=albumTransitionEase(p);
+      navRevealUntil=Math.max(navRevealUntil,performance.now()+80);
+      if(albumNavStrip)albumNavStrip.style.transform='translate3d(calc(var(--workflow-width) * '+(1-eased)+'),0,0)';
+      window.scrollTo({top:from+(to-from)*eased,behavior:'instant'});
       if(p<1)albumScrollRaf=requestAnimationFrame(step);
+      else finishAlbumNavReveal();
     }
-    albumScrollRaf=requestAnimationFrame(step);
+    step(start);
   });
 }
 function syncWorkflowNav(){
@@ -3189,13 +3210,13 @@ function getVinylSurface(){
     light=g.createConicGradient(0,C,C);
     for(let i=0;i<=120;i++){
       const t=i/120,a=t*Math.PI*2;
-      const intensity=.24*Math.pow(Math.max(0,Math.cos(a-.60)),12)+.16*Math.pow(Math.max(0,Math.cos(a-.60-Math.PI)),10);
+      const intensity=.155*Math.pow(Math.max(0,Math.cos(a-.60)),16)+.095*Math.pow(Math.max(0,Math.cos(a-.60-Math.PI)),14);
       light.addColorStop(t,`rgba(255,255,255,${intensity.toFixed(4)})`);
     }
   }else{
     const dx=-Math.sin(.60)*R,dy=Math.cos(.60)*R;
     light=g.createLinearGradient(C-dx,C-dy,C+dx,C+dy);
-    for(const [at,alpha] of [[0,0],[.24,0],[.38,.09],[.5,.21],[.62,.09],[.76,0],[1,0]])light.addColorStop(at,`rgba(255,255,255,${alpha})`);
+    for(const [at,alpha] of [[0,0],[.29,0],[.41,.055],[.5,.135],[.59,.055],[.71,0],[1,0]])light.addColorStop(at,`rgba(255,255,255,${alpha})`);
   }
   g.fillStyle=light;g.fillRect(0,0,S,S);
   g.restore();vinylSurface=c;return c;
