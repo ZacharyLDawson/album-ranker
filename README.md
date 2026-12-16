@@ -14,13 +14,13 @@ Rate your favourite albums, compare rankings and create shareable videos and ima
 - **Track ratings:** 0–10 or 0–5 scales, 0.1 or 0.5 increments, sliders, direct score entry, live averages and colour-coded rankings. Purple is reserved for perfect scores.
 - **Interactive vinyl:** Spinning record with detailed grooves, draggable tonearm and track previews.
 - **Audio editing:** Loop a preview or upload audio, adjust the waveform, playback position, clip boundaries and independent fades.
-- **Ranking exports:** Animated videos targeting 60 fps (MP4 / WebM) and PNG photos, from 720p to 4K, with 16:9, 9:16 TikTok-safe and 1:1 formats, custom backgrounds and optional spinning vinyl.
-- **Album comparisons:** Side-by-side album and track scores, statistics, sorting and customisable PNG exports with optional statistics.
-- **Discography rankings:** Rank an artist's albums from your collection, discover unrated releases, switch between /10 and /5, and export custom discography photos.
+- **Ranking exports:** Animated videos targeting 60 fps (MP4 / WebM) and PNG photos, from 720p to 4K, with 16:9, 9:16 TikTok-safe and 1:1 formats, nine render styles, custom backgrounds and optional spinning vinyl.
+- **Album comparisons:** Side-by-side album and track scores, a zoomable and pannable collection explorer with desktop and mobile controls, statistics, sorting and customisable PNG exports with optional statistics.
+- **Discography rankings:** Rank an artist's albums from your collection, discover unrated releases with session caching, switch between /10 and /5, and export custom discography photos.
 - **Sharing:** Preview, download or create share links for exports, with social embeds, estimated file sizes and adaptive video compression.
 - **My rankings:** Google or email sign-in, cloud synchronisation, favourites, search, sorting, highest-rated albums and tracks, and rating distributions.
 - **Personalisation:** Dark (default), light and system themes, rating and export defaults, optional automatic saving, animated save notifications, reduced motion and unfinished ranking recovery.
-- **Interface:** Responsive terminal-style design, animated contextual navigation and custom deletion confirmations (Shift + click to bypass).
+- **Interface:** Responsive terminal-style design, animated contextual navigation, odometer scores, smooth collection sorting and custom deletion confirmations (Shift + click to bypass).
 
 ## Usage
 
