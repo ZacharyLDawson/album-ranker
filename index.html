@@ -1074,41 +1074,11 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
 #discMissingRows>.collection-album.cascade-enter.in-view{animation:uiFadeSlideUp .32s cubic-bezier(.22,1,.36,1) var(--row-delay,0ms) forwards}
 :root[data-motion="reduce"] #discMissingRows>.collection-album.cascade-enter{animation:none!important;opacity:.8;transform:none}
 @media(prefers-reduced-motion:reduce){#discMissingRows>.collection-album.cascade-enter{animation:none!important;opacity:.8;transform:none}}
-/* ---------- Opt-in social profiles ---------- */
-#socialView{width:100%;min-width:0}
-#socialView>.section{animation:none}
-.social-heading,.social-line,.social-actions,.social-tabs{display:flex;align-items:center;gap:var(--space-2)}
-.social-heading{justify-content:space-between;align-items:flex-start}
-.social-heading>div,.social-line>div{min-width:0;flex:1}
-.social-tabs{flex-wrap:wrap;margin:12px 0 20px}
-.social-tabs button[aria-selected="true"]{background:var(--inverse-bg);color:var(--inverse-text)}
-.social-panel{border:1px solid var(--border);background:var(--bg-alt);padding:var(--space-4);margin:0 0 var(--space-4)}
-.social-panel h2{font-size:16px;margin:0 0 var(--space-3)}
-.social-panel h3{font-size:13px;margin:16px 0 8px}
-.social-panel p{overflow-wrap:anywhere}
-.social-line{padding:12px 0;border-bottom:1px solid var(--border)}
-.social-line:last-child{border-bottom:0}
-.social-actions{flex-wrap:wrap}
-.social-line .social-actions{justify-content:flex-end;flex:0 0 auto}
-.social-panel button,.social-heading button,.social-tabs button{font-size:12px;padding:5px 10px}
-.social-panel input,.social-panel select{min-width:0;max-width:100%;font-size:12px}
-.social-panel form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
-.social-panel form input,.social-panel form select{flex:1 1 180px}
-.social-handle{font-weight:600;overflow-wrap:anywhere}
-.social-album-cover{width:56px;height:56px;object-fit:cover;flex:0 0 56px;background:var(--surface);display:grid;place-items:center;color:var(--text-muted);border:1px solid var(--border)}
-.social-album-name{font-weight:600;overflow-wrap:anywhere}
-.social-score{font-size:20px;font-weight:600;white-space:nowrap;flex:none!important}
-.social-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--border);margin:12px 0}
-.social-metric{text-align:center;padding:12px 6px;border-right:1px solid var(--border);overflow-wrap:anywhere}
-.social-metric:last-child{border:0}
-.social-metric strong{display:block;font-size:22px;font-weight:600}
-.social-note{font-size:12px;color:var(--text-muted);margin:8px 0 12px}
-.social-link{overflow-wrap:anywhere;color:var(--text);text-decoration:underline;text-underline-offset:3px}
-.social-match{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border)}
-.social-match:last-child{border:0}
-.social-match .social-score{font-size:16px;text-align:right}
-.social-error{color:#f87171!important}
-@media(max-width:560px){.social-heading button{flex:none}.social-panel{padding:12px}.social-line{flex-wrap:wrap}.social-line .social-actions{flex:1 1 100%;justify-content:flex-start}.social-album-cover{width:44px;height:44px;flex-basis:44px}.social-metric strong{font-size:18px}.social-match{grid-template-columns:minmax(0,1fr) 48px 48px;gap:6px}}
+.ar-social-panel{display:grid;gap:16px;min-width:0}.ar-social-panel h3{font-size:14px;margin:8px 0}.ar-social-panel p{margin:4px 0;overflow-wrap:anywhere}.ar-social-head,.ar-social-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ar-social-head{justify-content:space-between}.ar-social-row input[type=text]{flex:1 1 160px;min-width:0;width:auto}.ar-social-row button{flex:0 0 auto}.ar-social-panel #arSocialCreate,.ar-social-panel #arSocialSearch{align-items:stretch;flex-wrap:nowrap}.ar-social-panel #arSocialCreate input,.ar-social-panel #arSocialSearch input{min-height:var(--control-height);box-sizing:border-box}.ar-social-panel details{border-top:1px solid var(--border);padding:12px 0}.ar-social-panel summary{cursor:pointer;font-size:13px}.ar-social-item{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);min-width:0;flex-wrap:wrap}.ar-social-item>div:first-child{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}.ar-social-item img{width:44px;height:44px;object-fit:cover}.ar-social-item strong{font-size:13px}.ar-social-item .ar-social-row{justify-content:flex-end}.ar-social-profile{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}.ar-social-danger{color:var(--text-muted)}.ar-social-panel .hide{display:none!important}.ar-social-score{font-weight:600;font-variant-numeric:tabular-nums}
+
+.ar-social-onboard{color:var(--text);background:var(--bg-alt);border:1px solid var(--border);padding:var(--panel-padding,16px);width:min(480px,calc(100% - 32px));max-width:100%;box-sizing:border-box}.ar-social-onboard[open]{display:grid;gap:12px}.ar-social-onboard::backdrop{background:rgba(0,0,0,.7)}.ar-social-onboard h2,.ar-social-onboard p{margin:0}.ar-social-onboard form{flex-wrap:nowrap;align-items:stretch}.ar-social-onboard input[type=text]{min-width:0;min-height:var(--control-height)}.ar-social-onboard #arSocialOnboardStatus:empty{display:none}.ar-social-onboard #arSocialOnboardLater{justify-self:start}
+.collection-album.ar-social-album>.ar-social-album-info{min-width:0;overflow-wrap:anywhere}.ar-social-album-end{display:flex;align-items:flex-end;flex-direction:column;gap:8px}.ar-social-album-end .ar-social-row{justify-content:flex-end}.ar-social-panel #arSocialAutoEnable{margin:8px 0}.ar-social-panel .ar-social-profile h2{margin:0}@media(max-width:560px){.ar-social-album-end{gap:4px}.ar-social-album-end button{padding:6px 8px;font-size:12px}.ar-social-album-end .ar-social-row{gap:4px}}
+#arSocialFeedStatus:empty,#arSocialFeedRows:empty{display:none}#arSocialFeedRows .ar-feed-user{color:var(--text);font-weight:600;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}#arSocialFeedRows .ar-feed-user:focus-visible{outline:1px solid var(--text);outline-offset:2px}#arSocialFeedRows .ar-feed-user:hover{color:var(--text-muted)}
 </style>
 </head>
 <body>
@@ -1117,7 +1087,7 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
 
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="cli-logo" href="#sec-search" data-nav="ranker"><span>album-ranker [exp]</span><span class="cursor" aria-hidden="true"></span></a>
+    <a class="cli-logo" href="#sec-search" data-nav="ranker"><span>album-ranker</span><span class="cursor" aria-hidden="true"></span></a>
     <button type="button" class="menu-btn" id="menuToggleBtn" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="primaryNav">
       <span class="menu-bars" aria-hidden="true"><span></span><span></span><span></span></span>
     </button>
@@ -1128,7 +1098,6 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
       </div>
       </div></div>
       <a href="#compare" data-nav="compare">compare</a><span>|</span>
-      <a href="#social" data-nav="social">social</a><span>|</span>
       <a href="#account" id="navAccountLink" class="utility-link" data-nav="account" aria-label="Account" title="Account" data-label="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg></a>
       <a href="#settings" class="utility-link" data-nav="settings" aria-label="Settings" title="Settings" data-label="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2.5h4l.7 2.7 1.5.9 2.7-.8 2 3.5-2 1.9v2.6l2 1.9-2 3.5-2.7-.8-1.5.9-.7 2.7h-4l-.7-2.7-1.5-.9-2.7.8-2-3.5 2-1.9v-2.6l-2-1.9 2-3.5 2.7.8 1.5-.9z"/><circle cx="12" cy="12" r="3.1"/></svg></a>
       <a class="gh-link utility-link" data-label="github" href="https://github.com/ZacharyLDawson/album-ranker" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository" title="GitHub repository">
@@ -1477,6 +1446,42 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
       </div>
     </section>
 
+<section class="section hide" id="arSocialSection" aria-label="Account profile">
+ <div class="collection-panel ar-social-panel">
+  <div class="ar-social-head"><h2 style="margin:0">profile</h2><button type="button" class="sec hide" id="arSocialRefresh">refresh</button></div>
+  <p id="arSocialStatus" class="fs-12 muted" role="status" aria-live="polite"></p>
+  <div id="arSocialSetup" class="hide">
+   <h3>choose your username</h3><p class="fs-12 muted">One username per account. Choose an alias, not your real name. Your profile starts private.</p>
+   <form id="arSocialCreate" class="ar-social-row"><input type="text" id="arSocialName" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="username" aria-label="Unique username"><button type="submit">save username</button></form>
+   <p class="fs-12 muted">3–24 letters, numbers or underscores.</p>
+  </div>
+  <dialog id="arSocialOnboard" class="ar-social-onboard" aria-labelledby="arSocialOnboardTitle">
+   <h2 id="arSocialOnboardTitle">choose your username</h2>
+   <p class="fs-12 muted">Set up your account profile. Choose an alias, not your real name. Your profile is private by default.</p>
+   <form id="arSocialOnboardForm" class="ar-social-row"><input type="text" id="arSocialOnboardName" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="username" aria-label="Unique username"><button type="submit" id="arSocialOnboardSave">save username</button></form>
+   <p class="fs-12 muted">3–24 letters, numbers or underscores.</p><p class="fs-12" id="arSocialOnboardStatus" role="status" aria-live="polite"></p>
+   <button type="button" class="sec" id="arSocialOnboardLater">not now</button>
+  </dialog>
+  <div id="arSocialOwner" class="hide">
+   <div class="ar-social-head"><strong id="arSocialHandle"></strong><div class="ar-social-row"><label for="arSocialVisibility" class="fs-12 muted">visibility</label><select id="arSocialVisibility"><option value="private">private</option><option value="public">public</option></select><button type="button" class="sec" id="arSocialShare">copy profile link</button></div></div>
+   <p id="arSocialPrivacyNote" class="fs-12 muted"></p>
+   <details><summary>shared albums <span id="arSocialPublishedCount"></span></summary><p id="arSocialCollectionNote" class="fs-12 muted"></p><button id="arSocialAutoEnable" type="button" class="hide">show all ranked albums</button><div id="arSocialCollection"></div></details>
+   <dialog id="arSocialPublicConfirm" class="ar-social-onboard" aria-labelledby="arSocialPublicTitle"><h2 id="arSocialPublicTitle">make your rankings public?</h2><p class="fs-12 muted">All your saved album titles, artists, cover art, scores and review dates, including future rankings, will be visible to anyone. Your email and Google account details remain private.</p><p class="fs-12 muted">You can switch back to private at any time.</p><div class="ar-social-row"><button type="button" class="sec" id="arSocialPublicCancel">cancel</button><button type="button" id="arSocialPublicAccept">make public</button></div></dialog>
+   <details><summary>follow requests <span id="arSocialRequestCount"></span></summary><div id="arSocialIncoming"></div></details>
+   <details><summary>following &amp; followers</summary><div id="arSocialConnections"></div></details>
+   <details><summary>blocked accounts</summary><div id="arSocialBlocks"></div></details>
+  </div>
+  <div id="arSocialSearchBox" class="hide"><h3>find a user</h3><form id="arSocialSearch" class="ar-social-row"><input type="text" id="arSocialQuery" maxlength="25" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@username" aria-label="Search exact username"><button type="submit">search</button></form><div id="arSocialResult" aria-live="polite"></div><div id="arSocialTaste" aria-live="polite"></div></div>
+ </div>
+</section>
+
+    <section class="section hide" id="arSocialFeedSection" aria-labelledby="arSocialFeedTitle">
+      <div class="collection-panel ar-social-panel">
+        <div class="ar-social-head"><h2 style="margin:0" id="arSocialFeedTitle">following activity</h2><button type="button" class="sec" id="arSocialFeedRefresh">refresh</button></div>
+        <div id="arSocialFeedStatus" class="fs-12 muted" role="status" aria-live="polite"></div>
+        <div id="arSocialFeedRows" class="collection-top"></div>
+      </div>
+    </section>
     <section class="section" id="collectionInsights">
       <div class="collection-panel">
         <h2 style="margin:0">highest rated albums</h2>
@@ -1550,13 +1555,6 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
           <p class="fs-12 muted" id="cmpShareStatus" role="status"></p>
         </div>
       </div>
-    </section>
-  </div>
-  <div id="socialView" class="hide">
-    <section class="section">
-      <div class="social-heading"><div><h1>social</h1><p class="muted page-intro">Share the music you choose, follow approved profiles and compare ratings.</p></div><button type="button" class="sec social-action" data-action="refresh">refresh</button></div>
-      <p id="socialStatus" class="fs-12 muted" role="status" aria-live="polite"></p>
-      <div id="socialBody"></div>
     </section>
   </div>
   <div id="settingsView" class="hide">
@@ -1727,6 +1725,7 @@ function syncWorkflowNav(){
   if(group.classList.contains('revealed')===loaded)return;
   if(loaded&&window.innerWidth>760&&!motionReduced())navRevealUntil=performance.now()+ALBUM_TRANSITION_MS+80;
   else navRevealUntil=0;
+  // Enable transitions only after a real album-state change, never during initial font/layout loading.
   clip.classList.add('workflow-motion');
   clip.classList.toggle('revealed',loaded);
   group.classList.toggle('revealed',loaded);group.inert=!loaded;group.setAttribute('aria-hidden',String(!loaded));
@@ -1801,10 +1800,10 @@ window.addEventListener('scroll',()=>{
 window.addEventListener('resize',updateActiveSectionNav,{passive:true});
 
 function showView(view,opts={}){
-  const order=['ranker','compare','social','account','settings'];
+  const order=['ranker','compare','account','settings'];
   if(!order.includes(view))view='ranker';
   const previous=currentView,changed=previous!==view;if(changed)resetRatingRollVisit();currentView=view;
-  if(changed){cancelAlbumAutoScroll();if(previous==='account')finishDiscMissingCascade();if(previous==='compare'){finishCompareCascade();closeAllCompareExplorers();}if(previous==='social')clearSocialState();}
+  if(changed){cancelAlbumAutoScroll();if(previous==='account')finishDiscMissingCascade();if(previous==='compare'){finishCompareCascade();closeAllCompareExplorers();}}
   for(const name of order){
     const el=$('#'+name+'View');
     if(changed||name!==view)el.classList.remove('view-enter-left','view-enter-right','view-enter-tab');
@@ -1815,7 +1814,7 @@ function showView(view,opts={}){
     }
   }
   if(!opts.skipTop)resetViewportTop();
-  if(view!=='ranker'){releaseNavLock();applyNavHighlight('#'+view);if(view==='account')renderAccountView({animateStats:changed});if(view==='compare')refreshCompare();if(view==='settings')renderPrefs();if(view==='social')loadSocial()}
+  if(view!=='ranker'){releaseNavLock();applyNavHighlight('#'+view);if(view==='account')renderAccountView({animateStats:changed});if(view==='compare')refreshCompare();if(view==='settings')renderPrefs()}
   else {renderDraft();if(changed&&tracks.length){prevAvgStr='';updAvg(true);queueRatingRolls($('#rankerView'))}if(!opts.skipNavSync)updateActiveSectionNav()}
 }
 
@@ -1875,7 +1874,7 @@ document.querySelector('.cli-logo').addEventListener('click',e=>{
 
 
 window.addEventListener('hashchange',()=>{
-  showView(viewFromHash());
+  showView(['#account','#compare','#settings'].includes(location.hash)?location.hash.slice(1):'ranker');
 });
 
 /* ---------- Account & Sync Storage Helpers ---------- */
@@ -1890,6 +1889,9 @@ function getCloudBackend(){
 }
 const authClient=window.supabase?.createClient(DEFAULT_SUPABASE_URL,DEFAULT_SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const AUTH_REDIRECT=window.location.origin==='https://album-ranker-experimental.pages.dev'?'https://album-ranker-experimental.pages.dev/':'https://zacharyldawson.github.io/album-ranker/';
+const AR_AUTH_RETURN='albumRanker_googleReturn_v1';
+function markAuthReturn(on){try{if(on)sessionStorage.setItem(AR_AUTH_RETURN,'1');else sessionStorage.removeItem(AR_AUTH_RETURN)}catch(e){}}
+function hasAuthReturn(){try{return sessionStorage.getItem(AR_AUTH_RETURN)==='1'}catch(e){return false}}
 let cloudSession=null;
 function getSession(){return cloudSession?.user?.id?{mode:'cloud',id:cloudSession.user.id,email:cloudSession.user.email,token:cloudSession.access_token}:null}
 localStorage.removeItem(STORAGE_SESSION);
@@ -4179,7 +4181,7 @@ async function deleteSavedRanking(albumKey){
   $('#savedCountLabel').innerHTML='('+ratingNumber(cachedAccountList.length,0,'saved-count')+')';queueRatingRolls($('#savedCountLabel'));
   $('#savedEmpty').classList.toggle('hide',list.children.length>0);
   if(!list.children.length)$('#savedEmptyMsg').textContent=cachedAccountList.length?(onlyFavourites?'no favourite albums match this filter.':`no saved albums match "${$('#savedFilter').value.trim()}".`):'no saved rankings yet. search, rate, and save or export an album.';
-  animateAccountStats(cachedAccountList,false);renderCollection(cachedAccountList);
+  animateAccountStats(cachedAccountList,false);renderCollection(cachedAccountList);if(currentView==='account')void arSocial.enter();
 }
 
 const savedReshuffleAnimations=new WeakMap();
@@ -4279,6 +4281,7 @@ async function toggleFavourite(key,btn){const sess=getSession(),uid=sess?.id,hKe
   catch(e){rankingNotice('could not update favourite: '+e.message,true)}};saveQueue=saveQueue.catch(()=>{}).then(run);try{await saveQueue}finally{btn.disabled=false}}
 
 async function renderAccountView(opts={}){
+  void arSocial.enter();
   const sess=getSession();
   accStatus('');
   updateSavePrompt();
@@ -4300,15 +4303,15 @@ async function renderAccountView(opts={}){
 function handleSessionChange(session){
   const before=getSession()?.id;cloudSession=session;const after=getSession()?.id;
   if(before===after)return;
-  clearSocialState();
+  arSocial.reset();
   clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;cachedAccountList=[];compareItems=[];++compareLoadId;closeAllCompareExplorers();discCatalogueCache.clear();discCataloguePending.clear();resetDiscography();renderCollection([]);
   if(activeDraftOwner&&activeDraftOwner!=='guest'&&activeDraftOwner!==after){++loadId;tracks=[];album={title:'',artist:'',year:'',artUrls:[],img:null};selected=null;draftDirty=false;activeDraftOwner=null;hasExported=false;player.stopAll();stopAudition();$('#album').classList.add('hide')}
   else if(activeDraftOwner==='guest'&&after&&tracks.length){activeDraftOwner=after;if(draftDirty&&!readStorage(draftKey(),null))keepDraft()}
   syncWorkflowNav();$('#savedList').innerHTML='';$('#cmpA').innerHTML='<option value="">select album</option>';$('#cmpB').innerHTML='<option value="">select album</option>';renderCompare();
-  setTimeout(()=>{renderDraft();updateSavePrompt();if(currentView==='account')renderAccountView();if(currentView==='compare')refreshCompare();if(currentView==='social')loadSocial()},0);
+  setTimeout(()=>{renderDraft();updateSavePrompt();if(currentView==='account')renderAccountView();if(currentView==='compare')refreshCompare()},0);
 }
 $('#googleSignInBtn').onclick=async()=>{
-  try{await cloudReady();const {error}=await authClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:AUTH_REDIRECT}});if(error)throw error;}catch(e){accStatus(e.message,true)}
+  try{await cloudReady();markAuthReturn(true);const {error}=await authClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:AUTH_REDIRECT,queryParams:{prompt:'select_account'}}});if(error)throw error;}catch(e){markAuthReturn(false);accStatus(e.message,true)}
 };
 async function handleEmailAuth(endpoint){
   const email=$('#authEmail').value.trim(),password=$('#authPassword').value;
@@ -4325,7 +4328,7 @@ async function handleEmailAuth(endpoint){
 $('#emailAuthForm').addEventListener('submit',e=>{e.preventDefault();handleEmailAuth('signin')});
 $('#emailSignUpBtn').addEventListener('click',()=>handleEmailAuth('signup'));
 $('#accSignOutBtn').onclick=async()=>{
-  try{keepDraft();clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;const {error}=await authClient.auth.signOut({scope:'local'});if(error)throw error;handleSessionChange(null);await renderAccountView()}catch(e){accStatus(e.message,true)}
+  try{keepDraft();clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;const {error}=await authClient.auth.signOut({scope:'local'});if(error)throw error;markAuthReturn(false);handleSessionChange(null);arSocial.reset();await renderAccountView()}catch(e){accStatus(e.message,true)}
 };
 
 $('#savedFilter').oninput=()=>renderSavedRankings(cachedAccountList);
@@ -4790,200 +4793,112 @@ let confirmOutsideStart=false;
 function outsideConfirm(e){const r=$('#rankingConfirm').getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom}
 $('#rankingConfirm').addEventListener('pointerdown',e=>{confirmOutsideStart=e.target===$('#rankingConfirm')&&outsideConfirm(e)});
 $('#rankingConfirm').addEventListener('click',e=>{if(confirmOutsideStart&&e.target===$('#rankingConfirm')&&outsideConfirm(e))finishRankingConfirmation(false);confirmOutsideStart=false});
-
-/* ---------- Opt-in social profiles / follows / taste ---------- */
-let socialEpoch=0,socialHome=null,socialProfile=null,socialTaste=null,socialTab='profile',socialBusy=false;
-function viewFromHash(){
- const h=location.hash;
- return h==='#social'||h.startsWith('#social/')?'social':['#account','#compare','#settings'].includes(h)?h.slice(1):'ranker';
-}
-function socialTarget(){
- const h=location.hash;
- return h.startsWith('#social/')?h.slice(8):'';
-}
-function socialAlias(v){return String(v||'').trim().replace(/^@/,'').toLowerCase()}
-function socialValidAlias(v){return /^[a-z0-9_]{3,24}$/.test(v)}
-function clearSocialState(){
- ++socialEpoch;socialHome=null;socialProfile=null;socialTaste=null;socialBusy=false;
- const b=$('#socialBody');if(b)b.replaceChildren();
- const s=$('#socialStatus');if(s){s.textContent='';s.classList.remove('social-error')}
-}
-function socialStatus(msg='',error=false){
- const s=$('#socialStatus');s.textContent=msg;s.classList.toggle('social-error',error);
-}
-async function socialRPC(name,args){
- if(!authClient)throw Error('Account service is unavailable');
- const {data,error}=await authClient.rpc(name,args);
- if(error)throw Error(error.code==='23505'?'That alias or album is already registered.':error.message||'Social request failed');
- return data;
-}
-function socialNavigate(username='',tab=null){
- if(username&&!socialValidAlias(username)){socialStatus('Enter a valid alias (3–24 letters, numbers or underscores).',true);return}
- if(tab)socialTab=tab;
- safeSetHash(username?'#social/'+username:'#social');
- showView('social');
-}
-function socialLink(username){
- const url=new URL(location.href);url.search='';url.hash='social/'+username;return url.href;
-}
-function socialBtn(label,action,value='',cls='sec'){
- return '<button type="button" class="'+cls+' social-action" data-action="'+esc(action)+'" data-value="'+esc(value)+'">'+esc(label)+'</button>';
-}
-function socialFormButton(label){return '<button type="submit">'+esc(label)+'</button>'}
-function socialPanel(title,content){return '<div class="social-panel"><h2>'+esc(title)+'</h2>'+content+'</div>'}
-function socialEmpty(str){return '<p class="social-note">'+esc(str)+'</p>'}
-function socialScore(value,key){
- if(value===null||value===undefined||!Number.isFinite(Number(value)))return '<span class="social-score muted">—</span>';
- const n=Math.max(0,Math.min(10,Number(value)));
- return '<span class="social-score" style="color:'+ratingColor(n,10)+'">'+ratingNumber(n,2,'social:'+key,10)+'</span>';
-}
-function socialArt(url){
- const valid=typeof url==='string'&&/^https:\/\/(?:is[0-9]+-ssl\.mzstatic\.com|[a-z0-9-]+\.dzcdn\.net)\/[A-Za-z0-9_./%+~-]+$/.test(url);
- return valid?'<img class="social-album-cover" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="'+esc(url)+'">':'<span class="social-album-cover" aria-hidden="true">♪</span>';
-}
-function socialAlbum(s,key,extra=''){
- return '<div class="social-line">'+socialArt(s.artwork_url)+'<div><div class="social-album-name">'+esc(s.title||'Untitled')+'</div><div class="muted fs-12">'+esc([s.artist,s.year].filter(Boolean).join(' · '))+'</div></div>'+socialScore(s.score,key)+extra+'</div>';
-}
-function socialAlbumRows(rows,prefix,editable=false){
- return rows.length?rows.map((s,i)=>socialAlbum(s,prefix+':'+i,editable?'<div class="social-actions">'+socialBtn('refresh share','publish',s.album_key)+socialBtn('unpublish','unpublish',s.album_key)+'</div>':'')).join(''):socialEmpty('No albums have been shared.');
-}
-function socialLookup(){
- return '<form data-social-form="lookup"><input name="alias" type="text" placeholder="exact @alias" aria-label="Find a profile by exact alias" maxlength="25" autocomplete="off" required>'+socialFormButton('open profile')+'</form>';
-}
-function socialMetric(label,value){return '<div class="social-metric"><strong>'+esc(value)+'</strong><span class="muted fs-12">'+esc(label)+'</span></div>'}
-function socialTasteMarkup(t){
- if(!t)return '';
- const matches=Array.isArray(t.matches)?t.matches:[];
- return socialPanel('taste comparison / @'+t.username,
-  '<div class="social-metrics">'+socialMetric('shared albums',t.shared)+socialMetric('score agreement',t.agreement===null?'—':t.agreement+'%')+socialMetric('mean difference',t.mean_difference===null?'—':Number(t.mean_difference).toFixed(2))+'</div>'+
-  '<p class="social-note">Scores are normalised to /10. Agreement is 100 minus ten times the mean absolute score difference; at least five matching shared albums are required. This is rating agreement, not personal compatibility.</p>'+
-  (matches.length?'<div class="social-match muted fs-12"><span>album / largest differences first</span><span style="text-align:right">you</span><span style="text-align:right">them</span></div>'+matches.map((s,i)=>'<div class="social-match"><div><b>'+esc(s.title)+'</b><div class="muted fs-12">'+esc(s.artist)+'</div></div>'+socialScore(s.yours,'taste:'+t.username+':'+i+':a')+socialScore(s.theirs,'taste:'+t.username+':'+i+':b')+'</div>').join(''):socialEmpty('No matching shared albums yet. Both of you need to publish the same edition.')));
-}
-function socialRender(){
- const host=$('#socialBody'),signed=!!getSession(),p=socialHome?.profile,target=socialTarget();
- if(target){
-  const q=socialProfile;
-  let html='<div class="social-actions">'+socialBtn('← my social','home')+'</div>';
-  if(!q){host.innerHTML=html+socialEmpty('Profile unavailable.');return}
-  let controls='';
-  if(q.own){controls=socialBtn('manage my profile','home')}
-  else if(p){
-   controls=(q.relation==='accepted'?socialBtn('unfollow','unfollow',q.username):q.relation==='pending'?socialBtn('cancel request','unfollow',q.username):socialBtn('request follow','follow',q.username,''))+
-    (q.mutual?socialBtn('compare music taste','taste',q.username):'')+socialBtn('block','block',q.username);
-  }else controls=socialBtn(signed?'create my profile':'sign in to follow',signed?'home':'account');
-  html+=socialPanel('@'+q.username,'<div class="social-actions">'+controls+'</div>'+
-   '<p class="social-note">'+(q.visibility==='public'?'Public profile · anyone with the link can view shared albums.':'Followers-only profile · access requires approval.')+'</p>'+
-   (q.accessible?'<div class="social-metrics">'+socialMetric('shared albums',q.rankings.length)+socialMetric('visibility',q.visibility==='public'?'public':'followers')+socialMetric('connection',q.own?'you':q.mutual?'mutual':q.relation)+'</div>'+socialAlbumRows(q.rankings,'profile:'+q.username):socialEmpty('Shared ratings are hidden until this user approves your follow request.'))+
-   (p&&!q.own?'<form data-social-form="report" data-value="'+esc(q.username)+'"><select name="reason" aria-label="Report reason" required><option value="">report a problem…</option><option value="harassment">harassment</option><option value="impersonation">impersonation</option><option value="unsafe_profile">unsafe profile</option><option value="spam">spam</option><option value="other">other</option></select><button type="submit" class="sec">report</button></form>':''));
-  html+=socialTasteMarkup(socialTaste);host.innerHTML=html;queueRatingRolls(host);return;
+/* Account-linked social profiles. Uses existing server-side authorization. */
+const arSocial = (()=>{
+ const el=id=>document.getElementById('arSocial'+id);
+ const valid=s=>/^[a-z0-9_]{3,24}$/.test(s);
+ const normalize=s=>String(s||'').trim().replace(/^@/,'').toLowerCase();
+ let owner=null,home=null,viewed='',epoch=0,readSeq=0,homeSeq=0,tasteSeq=0,busy=false,initialLink=true,prompted=false,feedSignature='';
+ const visible=(id,yes)=>el(id).classList.toggle('hide',!yes);
+ const status=(message='')=>{el('Status').textContent=message;if(el('Onboard').open)el('OnboardStatus').textContent=message};
+ function node(tag,txt,cls){const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e}
+ function button(txt,fn){const b=node('button',txt,'sec');b.type='button';b.onclick=fn;return b}
+ function clear(id){el(id).replaceChildren()}
+ function message(id,txt){el(id).replaceChildren(node('p',txt,'fs-12 muted'))}
+ function row(container,title,sub,actions=[]){const r=node('div',null,'ar-social-item'),left=node('div');left.append(node('strong',title));if(sub)left.append(node('p',sub,'fs-12 muted'));const right=node('div',null,'ar-social-row');right.append(...actions);r.append(left,right);container.append(r);return r}
+ function reviewDate(value){if(!value)return '';const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):''}
+ function roll(value,decimals,key,scale=0){const host=node('span');host.innerHTML=ratingNumber(value,decimals,key,scale);return host.firstElementChild}
+ function countLabel(id,n,key){const host=el(id);host.replaceChildren(document.createTextNode('('),roll(n,0,key),document.createTextNode(')'))}
+ function albumRow(container,a,actions=[],index=0,scope='own'){const r=node('div',null,'collection-album ar-social-album'),rank=node('span',String(index+1).padStart(2,'0'),'collection-rank'),info=node('div',null,'ar-social-album-info'),end=node('div',null,'ar-social-album-end');let art=node('span',null,'collection-cover');art.setAttribute('aria-hidden','true');
+  if(typeof a.artwork_url==='string'&&/^https:\/\/(?:is\d+-ssl\.mzstatic\.com|[a-z0-9-]+\.dzcdn\.net)\//.test(a.artwork_url)){const img=node('img',null,'collection-cover');img.src=a.artwork_url;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.replaceWith(art);r.append(rank,img)}else r.append(rank,art);
+  info.append(node('div',a.title||'untitled album','collection-title'),node('div',[a.artist,a.year].filter(Boolean).join(' · '),'fs-12 muted'));const date=reviewDate(a.reviewed_at);if(date)info.append(node('div','reviewed '+date,'fs-12 muted'));else{const shared=reviewDate(a.published_at);if(shared)info.append(node('div','shared '+shared,'fs-12 muted'))}
+  const score=a.score==null?NaN:Number(a.score),label=node('span',null,'collection-score cmp-score');if(Number.isFinite(score)){const key='social:'+scope+':album:'+JSON.stringify([a.artist,a.title,a.year,a.album_key||'']);label.style.color=ratingColor(score,10);label.append(roll(score,2,key,10),document.createTextNode(' '),node('small','/ 10','fs-12 muted'))}else label.textContent='—';
+  if(actions.length){end.append(label);const controls=node('div',null,'ar-social-row');controls.append(...actions);end.append(controls);r.append(info,end)}else r.append(info,label);container.append(r);return r}
+ function resetFeed(){restartRatingRolls(el('FeedRows'),['social:feed:']);feedSignature='';clear('FeedRows');el('FeedStatus').textContent='';el('FeedRefresh').disabled=false;visible('FeedSection',false)}
+ function renderFeed(data){
+  if(!data?.profile){resetFeed();return}
+  visible('FeedSection',true);el('FeedRefresh').disabled=false;
+  const accepted=new Set((Array.isArray(data.outgoing)?data.outgoing:[]).filter(f=>f.status==='accepted'&&valid(f.username)).map(f=>f.username));
+  const feed=(Array.isArray(data.feed)?data.feed:[]).filter(f=>f&&accepted.has(f.username)&&f.snapshot&&typeof f.snapshot==='object'&&typeof f.snapshot.title==='string'&&f.snapshot.score!=null&&Number.isFinite(Number(f.snapshot.score))&&Number(f.snapshot.score)>=0&&Number(f.snapshot.score)<=10).sort((a,b)=>(Date.parse(b.published_at)||0)-(Date.parse(a.published_at)||0)).slice(0,50);
+  const signature=JSON.stringify(feed);el('FeedStatus').textContent=feed.length?'':accepted.size?'No shared rankings yet.':'Follow a user and wait for their approval to see their rankings here.';
+  if(signature===feedSignature){queueRatingRolls(el('FeedRows'));return}
+  feedSignature=signature;clear('FeedRows');const frag=document.createDocumentFragment();
+  feed.forEach((f,i)=>{const a=f.snapshot,r=albumRow(frag,{...a,published_at:f.published_at},[],i,'feed:'+f.username),info=r.querySelector('.ar-social-album-info'),meta=node('div',null,'fs-12 muted'),link=node('a','@'+f.username,'ar-feed-user');
+   const url=new URL(AUTH_REDIRECT);url.searchParams.set('profile',f.username);url.hash='account';link.href=url.href;
+   link.addEventListener('click',async e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();const uid=getSession()?.id,gen=epoch;await lookup(f.username,{replay:true});if(check(uid,gen)&&currentView==='account'&&viewed===f.username)el('Result').scrollIntoView({behavior:motionReduced()?'instant':'smooth',block:'start'})});
+   meta.append(link,document.createTextNode(' · ranked'));const activityDate=reviewDate(f.published_at);if(activityDate&&activityDate!==reviewDate(a.reviewed_at))meta.append(document.createTextNode(' · '+activityDate));info.prepend(meta);
+  });el('FeedRows').append(frag);queueRatingRolls(el('FeedRows'));
  }
- if(!signed){host.innerHTML=socialPanel('sign in',socialEmpty('Sign in with your existing Album Ranker account to create an optional music alias. Your saved rankings remain private.')+socialBtn('sign in','account','','')+socialLookup());return}
- if(!p){host.innerHTML=socialPanel('create a music profile','<p class="social-note">Choose a music alias, not your real name, school, address or contact details. Your profile starts followers-only. Creating a profile does not share any saved rankings.</p><form data-social-form="create"><input name="alias" type="text" minlength="3" maxlength="24" pattern="[a-z0-9_]{3,24}" placeholder="record_archive" aria-label="Choose a music alias" autocomplete="off" required>'+socialFormButton('create profile')+'</form><p class="social-note">Aliases are permanent in this first version. No email, Google profile, bio or contact information is published.</p>'+socialLookup());return}
- const h=socialHome;
- let html='<div class="social-tabs" role="group" aria-label="Social sections">'+['profile','following','taste'].map(t=>'<button type="button" class="sec social-action" data-action="tab" data-value="'+t+'" aria-selected="'+String(socialTab===t)+'">'+(t==='taste'?'taste match':t)+'</button>').join('')+'</div>';
- if(socialTab==='profile'){
-  html+=socialPanel('@'+p.username,
-   '<div class="social-metrics">'+socialMetric('shared albums',h.published.length)+socialMetric('followers',h.followers.length)+socialMetric('following',h.outgoing.filter(x=>x.status==='accepted').length)+'</div>'+
-   '<div class="social-actions">'+socialBtn('preview my profile','open',p.username)+socialBtn('copy profile link','copy',p.username)+'</div>'+
-   '<p class="social-note">Profile link: <a class="social-link" href="#social/'+esc(p.username)+'">'+esc(socialLink(p.username))+'</a></p>'+
-   '<form data-social-form="visibility"><select name="visibility" aria-label="Profile visibility"><option value="private" '+(p.visibility==='private'?'selected':'')+'>approved followers only</option><option value="public" '+(p.visibility==='public'?'selected':'')+'>public — anyone with link</option></select>'+socialFormButton('save visibility')+'</form>'+
-   '<p class="social-note">Public profiles and explicitly shared album ratings can be viewed without signing in, copied or redistributed. Blocking cannot hide a public profile from a signed-out viewer. Keep it followers-only if you want restricted access.</p>');
-  const available=h.collection.filter(s=>!s.published);
-  html+=socialPanel('share an album',
-   '<p class="social-note">Publish only a snapshot of the album title, artist, year, cover from a supported music provider, track count and average score. Track-level ratings, previews and export preferences stay private. Later personal edits are not automatically published; use refresh share.</p>'+
-   (available.length?'<form data-social-form="publish"><select name="album" aria-label="Album to share">'+available.map(s=>'<option value="'+esc(s.album_key)+'">'+esc([s.title,s.artist].filter(Boolean).join(' — '))+'</option>').join('')+'</select>'+socialFormButton('publish snapshot')+'</form>':socialEmpty('No unshared saved albums in the latest 200 rankings. Save a ranking first.'))+
-   '<p class="social-note">Up to 200 shared albums. Do not include personal information in manually entered album metadata.</p>');
-  html+=socialPanel('shared albums',socialAlbumRows(h.published,'mine',true));
- }else if(socialTab==='following'){
-  html+=socialPanel('find a profile',socialLookup()+socialEmpty('Use an exact music alias from someone you know. Follow requests always require approval.'));
-  const person=(u,buttons)=>'<div class="social-line"><div class="social-handle">@'+esc(u.username)+'</div><div class="social-actions">'+socialBtn('view','open',u.username)+buttons+'</div></div>';
-  html+=socialPanel('incoming requests · '+h.incoming.length,h.incoming.length?h.incoming.map(u=>person(u,socialBtn('accept','accept',u.username,'')+socialBtn('decline','decline',u.username))).join(''):socialEmpty('No pending requests.'));
-  html+=socialPanel('following',h.outgoing.length?h.outgoing.map(u=>person(u,socialBtn(u.status==='accepted'?'unfollow':'cancel request','unfollow',u.username))).join(''):socialEmpty('No approved or pending follows.'));
-  html+=socialPanel('followers',h.followers.length?h.followers.map(u=>person(u,socialBtn('remove','remove_follower',u.username))).join(''):socialEmpty('No approved followers.'));
-  html+=socialPanel('activity feed',h.feed.length?h.feed.map((f,i)=>'<div class="social-note"><button type="button" class="sec social-action" data-action="open" data-value="'+esc(f.username)+'">@'+esc(f.username)+'</button> shared a ranking</div>'+socialAlbum(f.snapshot,'feed:'+f.username+':'+i)).join(''):socialEmpty('Published rankings from approved follows appear here.'));
-  html+=socialPanel('blocked profiles',h.blocked.length?h.blocked.map(u=>'<div class="social-line"><div class="social-handle">@'+esc(u.username)+'</div>'+socialBtn('unblock','unblock',u.username)+'</div>').join(''):socialEmpty('No blocked profiles.'));
- }else{
-  const followerNames=new Set(h.followers.map(u=>u.username)),mutual=h.outgoing.filter(u=>u.status==='accepted'&&followerNames.has(u.username));
-  html+=socialPanel('compare music taste','<p class="social-note">Compare only your explicitly shared albums with mutually approved follows. Exact album metadata and ordered track names are matched, so different editions may not match.</p>'+
-   (mutual.length?mutual.map(u=>'<div class="social-line"><div class="social-handle">@'+esc(u.username)+'</div>'+socialBtn('compare','taste',u.username,'')+'</div>').join(''):socialEmpty('Follow a profile and approve their follow back to compare your shared albums.')));
-  html+=socialTasteMarkup(socialTaste);
+ function check(uid,gen){return epoch===gen&&(getSession()?.id||null)===uid}
+ async function rpc(name,params){if(!authClient)throw Error('Authentication service unavailable.');const {data,error}=await authClient.rpc(name,params);if(error)throw error;return data}
+ function reset(){resetFeed();restartRatingRolls(el('Section'),['social:']);if(el('PublicConfirm').open)el('PublicConfirm').close();if(el('Onboard').open)el('Onboard').close();el('OnboardName').value='';el('OnboardStatus').textContent='';el('OnboardSave').disabled=false;el('Handle').textContent='';prompted=false;epoch++;readSeq++;homeSeq++;tasteSeq++;owner=getSession()?.id||null;home=null;viewed='';initialLink=true;busy=false;el('Section').removeAttribute('aria-busy');el('Visibility').disabled=false;for(const id of ['Setup','Owner','SearchBox','Refresh'])visible(id,false);for(const id of ['Result','Taste','Collection','Incoming','Connections','Blocks'])clear(id);el('Name').value='';el('Query').value='';el('Visibility').value='private';status();visible('Section',!!owner);}
+ function renderHome(data){home=data;renderFeed(data);visible('Section',true);visible('Refresh',true);visible('Setup',!data.profile);visible('Owner',!!data.profile);visible('SearchBox',true);if(!data.profile){if(!prompted&&currentView==='account'&&getSession()){prompted=true;try{el('OnboardStatus').textContent='';el('Onboard').showModal();el('OnboardName').focus()}catch(e){el('Name').focus()}}return}if(el('Onboard').open)el('Onboard').close();
+  const {profile}=data;el('Handle').textContent='@'+profile.username;el('Visibility').value=profile.visibility;
+  const auto=profile.visibility==='public'&&profile.auto_public===true;
+  el('PrivacyNote').textContent=profile.visibility==='private'?'Only approved followers can see albums you explicitly share.':auto?'All saved rankings are visible on your public profile.':'Anyone with your username or link can see your shared albums.';
+  el('CollectionNote').textContent=auto?'Saved rankings appear automatically, including new scores and edits.':profile.visibility==='public'?'Enable automatic sharing to show all saved and future rankings.':'Choose which saved albums approved followers can see.';
+  visible('AutoEnable',profile.visibility==='public'&&!auto);
+  const collection=data.collection||[],published=data.published||[];countLabel('PublishedCount',published.length,'social:own:published');clear('Collection');if(!collection.length)message('Collection','No saved albums yet.');
+  collection.slice().sort((a,b)=>new Date(b.summary?.reviewed_at||b.updated_at)-new Date(a.summary?.reviewed_at||a.updated_at)).forEach((a,i)=>albumRow(el('Collection'),{title:a.title,artist:a.artist,album_key:a.album_key,...a.summary},auto?[]:a.published?[button('update',()=>write('publish','',a.album_key)),button('unshare',()=>write('unpublish','',a.album_key))]:[button('share',()=>write('publish','',a.album_key))],i,'own'));
+  const incoming=data.incoming||[];countLabel('RequestCount',incoming.length,'social:own:requests');clear('Incoming');if(!incoming.length)message('Incoming','No pending requests.');
+  incoming.forEach(p=>row(el('Incoming'),'@'+p.username,'follow request',[button('accept',()=>write('accept',p.username)),button('decline',()=>write('decline',p.username))]));
+  clear('Connections');const out=data.outgoing||[],followers=data.followers||[];if(!out.length&&!followers.length)message('Connections','No connections yet.');
+  out.forEach(p=>row(el('Connections'),'@'+p.username,p.status==='pending'?'request pending':'following',[button('view',()=>lookup(p.username,{replay:true})),button(p.status==='pending'?'cancel request':'unfollow',()=>write('unfollow',p.username))]));
+  followers.forEach(p=>row(el('Connections'),'@'+p.username,'follower',[button('view',()=>lookup(p.username,{replay:true})),button('remove',()=>write('remove_follower',p.username))]));
+  clear('Blocks');const blocks=data.blocked||[];if(!blocks.length)message('Blocks','No blocked accounts.');blocks.forEach(p=>row(el('Blocks'),'@'+p.username,'blocked',[button('unblock',()=>write('unblock',p.username))]));queueRatingRolls(el('Section'));
  }
- host.innerHTML=html;queueRatingRolls(host);
-}
-async function loadSocial(notice=''){
- const seq=++socialEpoch,uid=getSession()?.id,target=socialTarget();
- socialHome=null;socialProfile=null;socialTaste=null;socialBusy=false;
- $('#socialBody').replaceChildren();socialStatus('loading social…');
- const active=()=>seq===socialEpoch&&currentView==='social'&&getSession()?.id===uid&&socialTarget()===target;
- try{
-  if(target&&!socialValidAlias(target)){if(active()){socialRender();socialStatus('Invalid profile link.',true)}return}
-  const [home,profile]=await Promise.all([uid?socialRPC('social_read',{p_action:'home'}):Promise.resolve(null),target?socialRPC('social_read',{p_action:'profile',p_username:target}):Promise.resolve(null)]);
-  if(!active())return;
-  socialHome=home;socialProfile=profile;socialRender();socialStatus(notice);
- }catch(e){if(active()){socialStatus(e.message,true);$('#socialBody').innerHTML=socialEmpty('Social data could not be loaded.')+socialBtn('try again','refresh')}}
-}
-async function socialMutate(action,value='',albumKey='',reason=''){
- if(socialBusy||!getSession())return;
- const uid=getSession().id,seq=socialEpoch;socialBusy=true;socialStatus('saving…');
- try{
-  await socialRPC('social_write',{p_action:action,p_value:value,p_album_key:albumKey,p_reason:reason});
-  if(getSession()?.id!==uid||currentView!=='social'||seq!==socialEpoch)return;
-  if(action==='block'){socialNavigate('','following');return}
-  await loadSocial(action==='report'?'Report submitted for operator review.':'saved');
- }catch(e){if(seq===socialEpoch&&getSession()?.id===uid&&currentView==='social')socialStatus(e.message,true)}
- finally{if(seq===socialEpoch)socialBusy=false}
-}
-async function loadSocialTaste(username){
- if(socialBusy||!getSession()||!socialValidAlias(username))return;
- const seq=socialEpoch,uid=getSession().id;socialBusy=true;socialStatus('comparing shared albums…');
- try{
-  const t=await socialRPC('social_read',{p_action:'taste',p_username:username});
-  if(seq!==socialEpoch||getSession()?.id!==uid||currentView!=='social')return;
-  if(!t)throw Error('Taste comparison unavailable');
-  socialTaste=t;socialRender();socialStatus();
- }catch(e){if(seq===socialEpoch&&currentView==='social')socialStatus(e.message,true)}
- finally{if(seq===socialEpoch)socialBusy=false}
-}
-$('#socialView').addEventListener('click',async e=>{
- const b=e.target.closest('button[data-action]');if(!b||socialBusy)return;
- const action=b.dataset.action,value=b.dataset.value||'';
- if(action==='refresh'){loadSocial();return}
- if(action==='home'){socialNavigate('','profile');return}
- if(action==='account'){safeSetHash('#account');showView('account');return}
- if(action==='open'){socialNavigate(value);return}
- if(action==='tab'){if(!['profile','following','taste'].includes(value))return;socialTab=value;socialTaste=null;socialRender();socialStatus();return}
- if(action==='copy'){
-  if(!socialValidAlias(value))return;
-  const link=socialLink(value),seq=socialEpoch;let ok=false;try{await navigator.clipboard.writeText(link);ok=true}catch(e){}
-  if(seq===socialEpoch&&currentView==='social')socialStatus(ok?'profile link copied':'Copy this profile link: '+link);return;
+ async function refresh({showLoading=true}={}){const uid=getSession()?.id||null;if(uid!==owner)reset();const gen=epoch,seq=++homeSeq;
+  if(!uid){resetFeed();visible('Section',true);visible('SearchBox',true);visible('Refresh',false);if(!viewed)status('Sign in to choose your username.');return}
+  visible('Section',true);if(home?.profile){el('FeedRefresh').disabled=true;el('FeedStatus').textContent='refreshing activity…'}if(showLoading&&!home)status('loading profile…');
+  try{const data=await rpc('social_read',{p_action:'home'});if(!check(uid,gen)||seq!==homeSeq)return;if(!data||!Object.hasOwn(data,'profile'))throw Error('Unexpected profile response.');renderHome(data);if(showLoading)status()}
+  catch(e){if(check(uid,gen)&&seq===homeSeq){visible('Refresh',true);if(home?.profile){resetFeed();visible('FeedSection',true);el('FeedStatus').textContent='Could not load activity. Try refreshing.'}status('Could not load profile: '+(e.message||'try again.'))}}
  }
- if(action==='taste'){loadSocialTaste(value);return}
- if(['publish','unpublish'].includes(action)){socialMutate(action,'',value);return}
- if(['follow','unfollow','accept','decline','remove_follower','block','unblock'].includes(action))socialMutate(action,value);
-});
-$('#socialView').addEventListener('submit',e=>{
- const f=e.target.closest('form[data-social-form]');if(!f)return;e.preventDefault();if(socialBusy)return;
- const d=new FormData(f),action=f.dataset.socialForm;
- if(action==='lookup'){socialNavigate(socialAlias(d.get('alias')));return}
- if(action==='create'){socialMutate('create',socialAlias(d.get('alias')));return}
- if(action==='visibility'){socialMutate('visibility',String(d.get('visibility')));return}
- if(action==='publish'){socialMutate('publish','',String(d.get('album')));return}
- if(action==='report'){socialMutate('report',f.dataset.value,'',String(d.get('reason')))}
-});
-
+ async function write(action,value='',key='',reason=''){
+  const uid=getSession()?.id||null,gen=epoch;if(!uid||busy)return;busy=true;el('OnboardSave').disabled=true;el('Visibility').disabled=true;el('Section').setAttribute('aria-busy','true');
+  try{await rpc('social_write',{p_action:action,p_value:value,p_album_key:key,p_reason:reason});if(!check(uid,gen))return;await refresh({showLoading:false});if(!check(uid,gen))return;if(viewed)await lookup(viewed);if(!check(uid,gen))return;status(action==='create'?'Username saved.':action==='follow'?'Follow request sent.':action==='report'?'Report submitted.':'Saved.')}
+  catch(e){if(check(uid,gen)){if((action==='visibility'||action==='public_all')&&home?.profile)el('Visibility').value=home.profile.visibility;status(e.code==='23505'?'That username is already taken.':(e.message||'Could not save.'))}}
+  finally{if(check(uid,gen)){busy=false;el('OnboardSave').disabled=false;el('Visibility').disabled=false;el('Section').removeAttribute('aria-busy')}}
+ }
+ function renderProfile(p){clear('Result');const box=node('div',null,'ar-social-profile');el('Result').append(box);const head=node('div',null,'ar-social-head');head.append(node('h2','@'+p.username),node('span',p.visibility+' profile','fs-12 muted'));box.append(head);
+  const actions=node('div',null,'ar-social-row');if(home?.profile&&!p.own){if(p.relation==='none')actions.append(button('request follow',()=>write('follow',p.username)));else actions.append(button(p.relation==='pending'?'cancel request':'unfollow',()=>write('unfollow',p.username)));if(p.mutual)actions.append(button('compare taste',()=>taste(p.username)));actions.append(button('block',()=>write('block',p.username)));const report=node('select');report.setAttribute('aria-label','Report reason');for(const [v,t] of [['','report reason'],['harassment','harassment'],['impersonation','impersonation'],['unsafe_profile','unsafe profile'],['spam','spam'],['other','other']]){const o=node('option',t);o.value=v;report.append(o)}actions.append(report,button('report',()=>{if(report.value)write('report',p.username,'',report.value);else status('Select a report reason.')}));box.append(actions)}
+  if(!p.accessible){box.append(node('p','This profile is private. Its albums are only visible to approved followers.','fs-12 muted'));return}
+  const albums=Array.isArray(p.rankings)?p.rankings:[];const ratings=albums.filter(a=>a.score!=null).map(a=>Number(a.score)).filter(Number.isFinite),scope='view:'+p.username,meta=node('p',null,'fs-12 muted');meta.append(roll(albums.length,0,'social:'+scope+':count'),document.createTextNode(' shared albums'));if(ratings.length){meta.append(document.createTextNode(' · average '),roll(ratings.reduce((a,b)=>a+b,0)/ratings.length,2,'social:'+scope+':average',10),document.createTextNode(' / 10'))}box.append(meta);
+  if(!albums.length)box.append(node('p','No shared albums yet.','fs-12 muted'));
+  const sorted=albums.slice().sort((a,b)=>Number(b.score)-Number(a.score));sorted.forEach((a,i)=>albumRow(box,a,[],i,scope));queueRatingRolls(box);
+ }
+ async function lookup(raw,{replay=false}={}){const name=normalize(raw),uid=getSession()?.id||null,gen=epoch,seq=++readSeq;++tasteSeq;if(replay||name!==viewed){restartRatingRolls(el('Result'),['social:view:'+name+':']);restartRatingRolls(el('Taste'),['social:taste:'+name+':'])}clear('Taste');viewed='';if(!valid(name)){message('Result','Enter a valid username (3–24 letters, numbers or underscores).');return}viewed=name;el('Query').value=name;visible('Section',true);visible('SearchBox',true);message('Result','Searching…');
+  try{const p=await rpc('social_read',{p_action:'profile',p_username:name});if(!check(uid,gen)||seq!==readSeq)return;if(!p){message('Result','Profile not found or unavailable.');return}renderProfile(p)}catch(e){if(check(uid,gen)&&seq===readSeq)message('Result','Could not look up this profile. Try again.')}
+ }
+ async function taste(name){const uid=getSession()?.id||null,gen=epoch,seq=++tasteSeq;if(!uid)return;restartRatingRolls(el('Taste'),['social:taste:'+name+':']);message('Taste','Comparing shared albums…');try{const t=await rpc('social_read',{p_action:'taste',p_username:name});if(!check(uid,gen)||seq!==tasteSeq||viewed!==name)return;clear('Taste');const box=node('div',null,'ar-social-profile');el('Taste').append(box);const key='social:taste:'+name+':',meta=node('p',null,'fs-12 muted');meta.append(roll(t.shared,0,key+'shared'),document.createTextNode(' matching shared albums'));if(t.mean_difference!=null)meta.append(document.createTextNode(' · average score difference '),roll(t.mean_difference,2,key+'difference'),document.createTextNode(' / 10'));box.append(node('h2','music taste · @'+name),meta);const agreement=node('p');if(t.agreement==null)agreement.textContent='At least five matching albums are needed for an agreement score.';else agreement.append(roll(t.agreement,0,key+'agreement'),document.createTextNode('% rating agreement'));box.append(agreement);(t.matches||[]).forEach((a,i)=>{const scores=node('span',null,'collection-score');scores.append(document.createTextNode('you '),roll(a.yours,2,key+i+':yours',10),document.createTextNode(' · them '),roll(a.theirs,2,key+i+':theirs',10));row(box,a.title,a.artist,[scores])});queueRatingRolls(box)}catch(e){if(check(uid,gen)&&seq===tasteSeq)message('Taste',e.message||'Comparison unavailable.')}}
+ async function enter(){await refresh();if(initialLink){initialLink=false;const name=normalize(new URLSearchParams(location.search).get('profile'));if(valid(name))await lookup(name)}else if(viewed){await lookup(viewed)}}
+ el('Create').addEventListener('submit',e=>{e.preventDefault();const name=normalize(el('Name').value);if(!valid(name)){status('Use 3–24 letters, numbers or underscores.');return}write('create',name)});
+ el('OnboardForm').addEventListener('submit',e=>{e.preventDefault();const name=normalize(el('OnboardName').value);if(!valid(name)){status('Use 3–24 letters, numbers or underscores.');return}write('create',name)});
+ el('OnboardLater').onclick=()=>el('Onboard').close();
+ function promptPublic(){if(!home?.profile||busy)return;el('Visibility').value=home.profile.visibility;try{el('PublicConfirm').showModal();el('PublicCancel').focus()}catch(e){status('Unable to open privacy confirmation. Try again.')}}
+ el('AutoEnable').onclick=promptPublic;
+ el('PublicCancel').onclick=()=>el('PublicConfirm').close();
+ el('PublicAccept').onclick=()=>{el('PublicConfirm').close();write('public_all')};
+ el('Visibility').onchange=()=>{if(el('Visibility').value==='public')promptPublic();else write('visibility','private')};
+ el('Search').addEventListener('submit',e=>{e.preventDefault();lookup(el('Query').value,{replay:true})});
+ el('Refresh').onclick=()=>refresh();
+ el('FeedRefresh').onclick=()=>refresh();
+ el('Share').onclick=async()=>{if(!home?.profile)return;const url=new URL(AUTH_REDIRECT);url.searchParams.set('profile',home.profile.username);url.hash='account';try{await navigator.clipboard.writeText(url.href);status('Profile link copied.')}catch(e){status(url.href)}};
+ return {enter,reset};
+})();
 
 /* ---------- Boot ---------- */
 renderPrefs();applyPrefs();applyAlbumDefaults();syncWorkflowNav();
 syncAudioUI();
 syncExportUI();
 (async()=>{
-  const returning=location.hash.includes('access_token=')||new URLSearchParams(location.search).has('code');
+  const returning=hasAuthReturn()||location.hash.includes('access_token=')||new URLSearchParams(location.search).has('code');
   try{
     await cloudReady();
     authClient.auth.onAuthStateChange((event,session)=>{handleSessionChange(session)});
-    if(returning&&getSession()){safeSetHash('#account');showView('account');return}
+    if(returning&&getSession()){markAuthReturn(false);safeSetHash('#account');showView('account');return}
+    markAuthReturn(false);
   }catch(e){syncError(e)}
-  showView(viewFromHash());renderDraft();
+  showView(['#account','#compare','#settings'].includes(location.hash)?location.hash.slice(1):'ranker');renderDraft();
   try{
     const l=await deezerNew();
     if(l.length&&!$('#results').children.length)showResults(l,'new releases',++searchId);
