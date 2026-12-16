@@ -1074,6 +1074,8 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
 #discMissingRows>.collection-album.cascade-enter.in-view{animation:uiFadeSlideUp .32s cubic-bezier(.22,1,.36,1) var(--row-delay,0ms) forwards}
 :root[data-motion="reduce"] #discMissingRows>.collection-album.cascade-enter{animation:none!important;opacity:.8;transform:none}
 @media(prefers-reduced-motion:reduce){#discMissingRows>.collection-album.cascade-enter{animation:none!important;opacity:.8;transform:none}}
+.ar-social-panel{display:grid;gap:16px;min-width:0}.ar-social-panel h3{font-size:14px;margin:8px 0}.ar-social-panel p{margin:4px 0;overflow-wrap:anywhere}.ar-social-head,.ar-social-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ar-social-head{justify-content:space-between}.ar-social-row input[type=text]{flex:1 1 160px;min-width:0;width:auto}.ar-social-row button{flex:0 0 auto}.ar-social-panel #arSocialCreate,.ar-social-panel #arSocialSearch{align-items:stretch;flex-wrap:nowrap}.ar-social-panel #arSocialCreate input,.ar-social-panel #arSocialSearch input{min-height:var(--control-height);box-sizing:border-box}.ar-social-panel details{border-top:1px solid var(--border);padding:12px 0}.ar-social-panel summary{cursor:pointer;font-size:13px}.ar-social-item{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);min-width:0;flex-wrap:wrap}.ar-social-item>div:first-child{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}.ar-social-item img{width:44px;height:44px;object-fit:cover}.ar-social-item strong{font-size:13px}.ar-social-item .ar-social-row{justify-content:flex-end}.ar-social-profile{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}.ar-social-danger{color:var(--text-muted)}.ar-social-panel .hide{display:none!important}.ar-social-score{font-weight:600;font-variant-numeric:tabular-nums}
+
 </style>
 </head>
 <body>
@@ -1440,6 +1442,27 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
         <div id="accStatus" class="msg-box hide" role="status"></div>
       </div>
     </section>
+
+<section class="section hide" id="arSocialSection" aria-label="Account profile">
+ <div class="collection-panel ar-social-panel">
+  <div class="ar-social-head"><h2 style="margin:0">profile</h2><button type="button" class="sec hide" id="arSocialRefresh">refresh</button></div>
+  <p id="arSocialStatus" class="fs-12 muted" role="status" aria-live="polite"></p>
+  <div id="arSocialSetup" class="hide">
+   <h3>choose your username</h3><p class="fs-12 muted">One username per account. Choose an alias, not your real name. Your profile starts private.</p>
+   <form id="arSocialCreate" class="ar-social-row"><input type="text" id="arSocialName" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="username" aria-label="Unique username"><button type="submit">save username</button></form>
+   <p class="fs-12 muted">3–24 letters, numbers or underscores.</p>
+  </div>
+  <div id="arSocialOwner" class="hide">
+   <div class="ar-social-head"><strong id="arSocialHandle"></strong><div class="ar-social-row"><label for="arSocialVisibility" class="fs-12 muted">visibility</label><select id="arSocialVisibility"><option value="private">private</option><option value="public">public</option></select><button type="button" class="sec" id="arSocialShare">copy profile link</button></div></div>
+   <p id="arSocialPrivacyNote" class="fs-12 muted"></p>
+   <details><summary>shared albums <span id="arSocialPublishedCount"></span></summary><p class="fs-12 muted">Choose which saved albums appear on your profile. Sharing an updated ranking replaces its previous shared version.</p><div id="arSocialCollection"></div></details>
+   <details><summary>follow requests <span id="arSocialRequestCount"></span></summary><div id="arSocialIncoming"></div></details>
+   <details><summary>following &amp; followers</summary><div id="arSocialConnections"></div></details>
+   <details><summary>blocked accounts</summary><div id="arSocialBlocks"></div></details>
+  </div>
+  <div id="arSocialSearchBox" class="hide"><h3>find a user</h3><form id="arSocialSearch" class="ar-social-row"><input type="text" id="arSocialQuery" maxlength="25" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@username" aria-label="Search exact username"><button type="submit">search</button></form><div id="arSocialResult" aria-live="polite"></div><div id="arSocialTaste" aria-live="polite"></div></div>
+ </div>
+</section>
 
     <section class="section" id="collectionInsights">
       <div class="collection-panel">
@@ -4227,6 +4250,7 @@ async function toggleFavourite(key,btn){const sess=getSession(),uid=sess?.id,hKe
   catch(e){rankingNotice('could not update favourite: '+e.message,true)}};saveQueue=saveQueue.catch(()=>{}).then(run);try{await saveQueue}finally{btn.disabled=false}}
 
 async function renderAccountView(opts={}){
+  void arSocial.enter();
   const sess=getSession();
   accStatus('');
   updateSavePrompt();
@@ -4248,6 +4272,7 @@ async function renderAccountView(opts={}){
 function handleSessionChange(session){
   const before=getSession()?.id;cloudSession=session;const after=getSession()?.id;
   if(before===after)return;
+  arSocial.reset();
   clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;cachedAccountList=[];compareItems=[];++compareLoadId;closeAllCompareExplorers();discCatalogueCache.clear();discCataloguePending.clear();resetDiscography();renderCollection([]);
   if(activeDraftOwner&&activeDraftOwner!=='guest'&&activeDraftOwner!==after){++loadId;tracks=[];album={title:'',artist:'',year:'',artUrls:[],img:null};selected=null;draftDirty=false;activeDraftOwner=null;hasExported=false;player.stopAll();stopAudition();$('#album').classList.add('hide')}
   else if(activeDraftOwner==='guest'&&after&&tracks.length){activeDraftOwner=after;if(draftDirty&&!readStorage(draftKey(),null))keepDraft()}
@@ -4737,6 +4762,66 @@ let confirmOutsideStart=false;
 function outsideConfirm(e){const r=$('#rankingConfirm').getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom}
 $('#rankingConfirm').addEventListener('pointerdown',e=>{confirmOutsideStart=e.target===$('#rankingConfirm')&&outsideConfirm(e)});
 $('#rankingConfirm').addEventListener('click',e=>{if(confirmOutsideStart&&e.target===$('#rankingConfirm')&&outsideConfirm(e))finishRankingConfirmation(false);confirmOutsideStart=false});
+/* Account-linked social profiles. Uses existing server-side authorization. */
+const arSocial = (()=>{
+ const el=id=>document.getElementById('arSocial'+id);
+ const valid=s=>/^[a-z0-9_]{3,24}$/.test(s);
+ const normalize=s=>String(s||'').trim().replace(/^@/,'').toLowerCase();
+ let owner=null,home=null,viewed='',epoch=0,readSeq=0,homeSeq=0,tasteSeq=0,busy=false,initialLink=true;
+ const visible=(id,yes)=>el(id).classList.toggle('hide',!yes);
+ const status=(message='')=>{el('Status').textContent=message};
+ function node(tag,txt,cls){const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e}
+ function button(txt,fn){const b=node('button',txt,'sec');b.type='button';b.onclick=fn;return b}
+ function clear(id){el(id).replaceChildren()}
+ function message(id,txt){el(id).replaceChildren(node('p',txt,'fs-12 muted'))}
+ function row(container,title,sub,actions=[]){const r=node('div',null,'ar-social-item'),left=node('div');left.append(node('strong',title));if(sub)left.append(node('p',sub,'fs-12 muted'));const right=node('div',null,'ar-social-row');right.append(...actions);r.append(left,right);container.append(r);return r}
+ function check(uid,gen){return epoch===gen&&(getSession()?.id||null)===uid}
+ async function rpc(name,params){if(!authClient)throw Error('Authentication service unavailable.');const {data,error}=await authClient.rpc(name,params);if(error)throw error;return data}
+ function reset(){epoch++;readSeq++;homeSeq++;tasteSeq++;owner=getSession()?.id||null;home=null;viewed='';initialLink=true;busy=false;el('Section').removeAttribute('aria-busy');el('Visibility').disabled=false;for(const id of ['Setup','Owner','SearchBox','Refresh'])visible(id,false);for(const id of ['Result','Taste','Collection','Incoming','Connections','Blocks'])clear(id);el('Name').value='';el('Query').value='';el('Visibility').value='private';status();visible('Section',!!owner);}
+ function renderHome(data){home=data;visible('Section',true);visible('Refresh',true);visible('Setup',!data.profile);visible('Owner',!!data.profile);visible('SearchBox',true);if(!data.profile)return;
+  const {profile}=data;el('Handle').textContent='@'+profile.username;el('Visibility').value=profile.visibility;
+  el('PrivacyNote').textContent=profile.visibility==='private'?'Only approved followers can see your shared albums.':'Anyone with your username or link can see your shared albums.';
+  const collection=data.collection||[],published=data.published||[];el('PublishedCount').textContent='('+published.length+')';clear('Collection');if(!collection.length)message('Collection','No saved albums yet.');
+  collection.forEach(a=>row(el('Collection'),a.title||'untitled album',a.artist||'',a.published?[button('update',()=>write('publish','',a.album_key)),button('unshare',()=>write('unpublish','',a.album_key))]:[button('share',()=>write('publish','',a.album_key))]));
+  const incoming=data.incoming||[];el('RequestCount').textContent='('+incoming.length+')';clear('Incoming');if(!incoming.length)message('Incoming','No pending requests.');
+  incoming.forEach(p=>row(el('Incoming'),'@'+p.username,'follow request',[button('accept',()=>write('accept',p.username)),button('decline',()=>write('decline',p.username))]));
+  clear('Connections');const out=data.outgoing||[],followers=data.followers||[];if(!out.length&&!followers.length)message('Connections','No connections yet.');
+  out.forEach(p=>row(el('Connections'),'@'+p.username,p.status==='pending'?'request pending':'following',[button('view',()=>lookup(p.username)),button(p.status==='pending'?'cancel request':'unfollow',()=>write('unfollow',p.username))]));
+  followers.forEach(p=>row(el('Connections'),'@'+p.username,'follower',[button('view',()=>lookup(p.username)),button('remove',()=>write('remove_follower',p.username))]));
+  clear('Blocks');const blocks=data.blocked||[];if(!blocks.length)message('Blocks','No blocked accounts.');blocks.forEach(p=>row(el('Blocks'),'@'+p.username,'blocked',[button('unblock',()=>write('unblock',p.username))]));
+ }
+ async function refresh({showLoading=true}={}){const uid=getSession()?.id||null;if(uid!==owner)reset();const gen=epoch,seq=++homeSeq;
+  if(!uid){visible('Section',true);visible('SearchBox',true);visible('Refresh',false);if(!viewed)status('Sign in to choose your username.');return}
+  visible('Section',true);if(showLoading&&!home)status('loading profile…');
+  try{const data=await rpc('social_read',{p_action:'home'});if(!check(uid,gen)||seq!==homeSeq)return;if(!data||!Object.hasOwn(data,'profile'))throw Error('Unexpected profile response.');renderHome(data);if(showLoading)status()}
+  catch(e){if(check(uid,gen)&&seq===homeSeq){visible('Refresh',true);status('Could not load profile: '+(e.message||'try again.'))}}
+ }
+ async function write(action,value='',key='',reason=''){
+  const uid=getSession()?.id||null,gen=epoch;if(!uid||busy)return;busy=true;el('Visibility').disabled=true;el('Section').setAttribute('aria-busy','true');
+  try{await rpc('social_write',{p_action:action,p_value:value,p_album_key:key,p_reason:reason});if(!check(uid,gen))return;await refresh({showLoading:false});if(!check(uid,gen))return;if(viewed)await lookup(viewed);if(!check(uid,gen))return;status(action==='create'?'Username saved.':action==='follow'?'Follow request sent.':action==='report'?'Report submitted.':'Saved.')}
+  catch(e){if(check(uid,gen)){if(action==='visibility'&&home?.profile)el('Visibility').value=home.profile.visibility;status(e.code==='23505'?'That username is already taken.':(e.message||'Could not save.'))}}
+  finally{if(check(uid,gen)){busy=false;el('Visibility').disabled=false;el('Section').removeAttribute('aria-busy')}}
+ }
+ function renderProfile(p){clear('Result');const box=node('div',null,'ar-social-profile');el('Result').append(box);const head=node('div',null,'ar-social-head');head.append(node('h3','@'+p.username),node('span',p.visibility+' profile','fs-12 muted'));box.append(head);
+  const actions=node('div',null,'ar-social-row');if(home?.profile&&!p.own){if(p.relation==='none')actions.append(button('request follow',()=>write('follow',p.username)));else actions.append(button(p.relation==='pending'?'cancel request':'unfollow',()=>write('unfollow',p.username)));if(p.mutual)actions.append(button('compare taste',()=>taste(p.username)));actions.append(button('block',()=>write('block',p.username)));const report=node('select');report.setAttribute('aria-label','Report reason');for(const [v,t] of [['','report reason'],['harassment','harassment'],['impersonation','impersonation'],['unsafe_profile','unsafe profile'],['spam','spam'],['other','other']]){const o=node('option',t);o.value=v;report.append(o)}actions.append(report,button('report',()=>{if(report.value)write('report',p.username,'',report.value);else status('Select a report reason.')}));box.append(actions)}
+  if(!p.accessible){box.append(node('p','This profile is private. Its albums are only visible to approved followers.','fs-12 muted'));return}
+  const albums=Array.isArray(p.rankings)?p.rankings:[];const ratings=albums.map(a=>Number(a.score)).filter(Number.isFinite);box.append(node('p',`${albums.length} shared albums${ratings.length?' · average '+(ratings.reduce((a,b)=>a+b,0)/ratings.length).toFixed(2)+' / 10':''}`,'fs-12 muted'));
+  if(!albums.length)box.append(node('p','No shared albums yet.','fs-12 muted'));
+  const sorted=albums.slice().sort((a,b)=>Number(b.score)-Number(a.score));for(const a of sorted){const score=Number(a.score),label=node('span',Number.isFinite(score)?score.toFixed(2)+' / 10':'—','ar-social-score');if(Number.isFinite(score))label.style.color=ratingColor(score,10);const r=row(box,a.title||'untitled album',[a.artist,a.year].filter(Boolean).join(' · '),[label]);if(typeof a.artwork_url==='string'&&/^https:\/\/(?:is\d+-ssl\.mzstatic\.com|[a-z0-9-]+\.dzcdn\.net)\//.test(a.artwork_url)){const im=node('img');im.src=a.artwork_url;im.alt='';im.loading='lazy';im.referrerPolicy='no-referrer';im.onerror=()=>im.remove();r.prepend(im)}}
+ }
+ async function lookup(raw){const name=normalize(raw),uid=getSession()?.id||null,gen=epoch,seq=++readSeq;++tasteSeq;clear('Taste');viewed='';if(!valid(name)){message('Result','Enter a valid username (3–24 letters, numbers or underscores).');return}viewed=name;el('Query').value=name;visible('Section',true);visible('SearchBox',true);message('Result','Searching…');
+  try{const p=await rpc('social_read',{p_action:'profile',p_username:name});if(!check(uid,gen)||seq!==readSeq)return;if(!p){message('Result','Profile not found or unavailable.');return}renderProfile(p)}catch(e){if(check(uid,gen)&&seq===readSeq)message('Result','Could not look up this profile. Try again.')}
+ }
+ async function taste(name){const uid=getSession()?.id||null,gen=epoch,seq=++tasteSeq;if(!uid)return;message('Taste','Comparing shared albums…');try{const t=await rpc('social_read',{p_action:'taste',p_username:name});if(!check(uid,gen)||seq!==tasteSeq||viewed!==name)return;clear('Taste');const box=node('div',null,'ar-social-profile');el('Taste').append(box);box.append(node('h3','music taste · @'+name),node('p',`${t.shared} matching shared albums${t.mean_difference!=null?' · average score difference '+t.mean_difference+' / 10':''}`,'fs-12 muted'));box.append(node('p',t.agreement==null?'At least five matching albums are needed for an agreement score.':t.agreement+'% rating agreement'));for(const a of t.matches||[])row(box,a.title,a.artist,[node('span',`you ${a.yours} · them ${a.theirs}`,'fs-12')])}catch(e){if(check(uid,gen)&&seq===tasteSeq)message('Taste',e.message||'Comparison unavailable.')}}
+ async function enter(){await refresh();if(initialLink){initialLink=false;const name=normalize(new URLSearchParams(location.search).get('profile'));if(valid(name))await lookup(name)}else if(viewed){await lookup(viewed)}}
+ el('Create').addEventListener('submit',e=>{e.preventDefault();const name=normalize(el('Name').value);if(!valid(name)){status('Use 3–24 letters, numbers or underscores.');return}write('create',name)});
+ el('Visibility').onchange=()=>write('visibility',el('Visibility').value);
+ el('Search').addEventListener('submit',e=>{e.preventDefault();lookup(el('Query').value)});
+ el('Refresh').onclick=()=>refresh();
+ el('Share').onclick=async()=>{if(!home?.profile)return;const url=new URL(AUTH_REDIRECT);url.searchParams.set('profile',home.profile.username);url.hash='account';try{await navigator.clipboard.writeText(url.href);status('Profile link copied.')}catch(e){status(url.href)}};
+ return {enter,reset};
+})();
+
 /* ---------- Boot ---------- */
 renderPrefs();applyPrefs();applyAlbumDefaults();syncWorkflowNav();
 syncAudioUI();
