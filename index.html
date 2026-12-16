@@ -3196,13 +3196,11 @@ function getVinylSurface(){
     for(const [at,alpha] of [[0,0],[.24,0],[.38,.09],[.5,.21],[.62,.09],[.76,0],[1,0]])light.addColorStop(at,`rgba(255,255,255,${alpha})`);
   }
   g.fillStyle=light;g.fillRect(0,0,S,S);
-  // Five clear, single-stroke rings: no fine double-edge texture or aliasing.
-  const count=5;
-  for(let i=0;i<count;i++){
-    const r=R*(.40+.53*i/(count-1));
-    g.beginPath();g.arc(C,C,r,0,Math.PI*2);g.lineWidth=6.5;g.strokeStyle='rgba(255,255,255,.12)';g.stroke();
+  // Classic v7-inspired groove pattern: four clean rings and an unmarked outer lip.
+  for(const fraction of [.42,.56,.73,.91]){
+    g.beginPath();g.arc(C,C,R*fraction,0,Math.PI*2);
+    g.lineWidth=8;g.strokeStyle='rgba(255,255,255,.15)';g.stroke();
   }
-  g.beginPath();g.arc(C,C,R-2,0,Math.PI*2);g.lineWidth=3;g.strokeStyle='rgba(255,255,255,.055)';g.stroke();
   g.restore();vinylSurface=c;return c;
 }
 function getVinylSprite(){
