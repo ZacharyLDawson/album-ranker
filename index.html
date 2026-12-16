@@ -949,7 +949,7 @@ details#manual{margin-top:var(--space-4)}
 /* Ordinary form fields/actions are 40px; secondary utility controls are 32px.
    Do not resize track controls, artwork buttons, navigation or the tonearm. */
 input[type=text]:not(.score-in),input[type=email],input[type=password],input[type=number],select,
-button:not(.res):not(.compare-art):not(.menu-btn):not(.btn-file):not(.scale-btn):not(.fav-btn):not(.icon-close):not(.more-btn):not(.nudge):not(.track button),
+button:not(.res):not(.compare-art):not(.menu-btn):not(.btn-file):not(.scale-btn):not(.fav-btn):not(.icon-close):not(.more-btn):not(.nudge):not(.track button):not(.cmp-wall-tile),
 #dl,#cmpDownload,.collection-download{min-height:var(--control-height)}
 button.btn-file,.compact-control,.setting-row select,.setting-row input[type=number],#cmpOrder,#discArtist,.compare-card select,.fade-opt input[type=number],.scrubber-bounds input[type=number]{min-height:var(--compact-height);padding:6px 12px;font-size:12px;line-height:18px}
 /* Override the generic height for intentionally compact fields. */
@@ -1023,8 +1023,8 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
 .cmp-autoscroll-anchor{position:absolute;z-index:5;pointer-events:none;width:28px;height:28px;display:grid;place-items:center;border:1px solid #777;border-radius:50%;background:#fff;color:#111;transform:translate(-50%,-50%);box-shadow:0 1px 4px #0005}
 .cmp-autoscroll-anchor svg{width:23px;height:23px;display:block}
 .cmp-wall{position:absolute;top:0;left:0;transform-origin:0 0;user-select:none}
-.cmp-wall button.cmp-wall-tile{position:absolute;min-height:0;padding:0;border:0;border-radius:0;background:var(--surface);overflow:hidden;display:grid;place-items:center;cursor:pointer;box-shadow:none}
-.cmp-wall-tile img,.cmp-wall-flight img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.cmp-wall button.cmp-wall-tile{position:absolute;min-height:0;min-width:0;aspect-ratio:1 / 1;padding:0;border:0;border-radius:0;background:var(--surface);overflow:hidden;display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);place-items:center;cursor:pointer;box-shadow:none}
+.cmp-wall-tile img,.cmp-wall-flight img{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:cover;pointer-events:none}
 .cmp-wall button.cmp-wall-tile:hover:not(:disabled),.cmp-wall button.cmp-wall-tile:focus-visible,.cmp-wall button.cmp-wall-tile[aria-pressed="true"]{outline:2px solid var(--text);outline-offset:2px;z-index:1}
 .cmp-wall button.cmp-wall-tile:disabled{opacity:.22;filter:grayscale(.8);cursor:not-allowed}
 .cmp-wall-empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--text-muted);font-size:11px;pointer-events:none}
