@@ -849,7 +849,13 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
 .navlinks a.utility-link svg{display:block;width:18px;height:18px;flex:0 0 18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .navlinks a.utility-link.gh-link svg{fill:currentColor;stroke:none}
 .navlinks a.utility-link.active::after{content:"";position:absolute;bottom:1px;left:6px;right:6px;height:1px;background:currentColor}
-.site-footer{padding-top:16px;padding-bottom:24px;text-align:center;font-size:12px}
+/* Keep the shared footer below the content, or at the viewport bottom on short pages. */
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+body>.topbar{flex:none}
+body>main.container{flex:1 0 auto}
+.site-footer{flex:none;padding-top:16px;padding-bottom:24px;text-align:center;font-size:12px;border:0}
+/* No trailing separator after manual album entry. */
+#sec-search{border-bottom:0}
 .site-footer a{color:var(--text-muted);text-decoration:none}.site-footer a:hover{text-decoration:underline;color:var(--text)}
 .export-estimate{font-size:12px;color:var(--text-muted);margin:8px 0 0;line-height:1.5}
 .export-estimate:empty{display:none}
@@ -901,6 +907,125 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
 :root[data-theme="light"] #rankingConfirm .confirm-danger:hover:not(:disabled){background:#b4232c;color:white}
 :root[data-motion="reduce"] #rankingConfirm::backdrop{animation:none!important}
 @media(prefers-reduced-motion:reduce){#rankingConfirm::backdrop{animation:none!important}}
+
+/* ---------- Shared layout system ----------
+   4px base rhythm, one page gutter and common panel/control dimensions.
+   Preserve the established typography, artwork geometry and animation timing. */
+:root{
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;
+  --space-5:20px;--space-6:24px;--space-8:32px;
+  --page-width:940px;--page-gutter:20px;--section-space:32px;
+  --panel-pad:16px;--panel-gap:16px;--control-height:40px;--compact-height:32px;
+  --small-cover:56px;
+}
+.container,.topbar-inner{width:100%;max-width:var(--page-width);padding-inline:var(--page-gutter)}
+body>main.container{min-width:0;flex:1 0 auto}
+#rankerView,#compareView,#accountView,#settingsView{width:100%;min-width:0}
+.section{padding-block:var(--section-space)}
+#sec-search,.site-footer{border:0!important}
+.site-footer{padding-block:var(--space-4) var(--space-6);margin-top:0}
+/* Only real content creates a gap. Empty result/status elements do not leave borders. */
+#results:empty,#status:empty,#ainfo:empty,#vs:empty,#cn:empty,#cmpStatus:empty,
+#discExportStatus:empty,#cmpExportStatus:empty,#discShareStatus:empty,#cmpShareStatus:empty,
+#shareMsg:empty,.saved-list:empty{display:none}
+h1{margin-bottom:var(--space-2)}
+h2{margin-bottom:var(--space-4)}
+.page-intro{margin:0 0 var(--space-6)}
+.row,.file-row,.collection-actions,#cmpPreviewActions,.export-actions{gap:var(--space-2)}
+.man-block{margin:var(--space-6) 0;padding:var(--panel-pad)}
+#rh{margin:var(--space-6) 0 var(--space-4)}
+#status,.msg-box{margin-top:var(--space-4)}
+#results{margin-bottom:var(--space-4)}
+.more-wrap{margin-bottom:var(--space-4)}
+details#manual{margin-top:var(--space-4)}
+.manual-body,.panel,.export-controls,.acc-card,.collection-panel,.compare-card,.live-wrap,#draftPanel,.saved-item,.acc-stat-box,.settings-group,.save-prompt,.vinyl-readout{
+  padding:var(--panel-pad);
+}
+.manual-body,.export-controls,.acc-card,.saved-item{gap:var(--panel-gap)}
+.compare-grid,.compare-table,.acc-stats-grid,.saved-list{column-gap:var(--panel-gap)}
+.compare-grid,.acc-stats-grid,.saved-list{row-gap:var(--panel-gap)}
+.compare-card{gap:var(--space-2)}
+.acc-stats-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:var(--space-4)}
+.acc-stat-box{gap:var(--space-1);min-width:0}
+#accSignedInBox,#accLoginBox,#emailAuthForm{display:grid;gap:var(--space-4);min-width:0}
+#accIdentity{overflow-wrap:anywhere;min-width:0}
+#draftPanel{margin:0 0 var(--space-4)}
+.saved-list{margin-top:var(--space-4)}
+.saved-cover,.collection-cover,.draft-art,.confirm-cover{width:var(--small-cover);height:var(--small-cover);flex-shrink:0}
+.saved-top,.saved-left,.collection-album,.draft-line,.confirm-album{gap:var(--space-3)}
+.collection-top{margin-top:var(--space-2)}
+.collection-divider{margin:var(--space-6) 0}
+.collection-album{grid-template-columns:24px var(--small-cover) minmax(0,1fr) auto;padding:var(--space-3) 0}
+.collection-bar{margin-top:var(--space-2)}
+.distribution-row{gap:var(--space-3);padding:var(--space-1) 0}
+#distributionCaption,#discStatus{margin:var(--space-2) 0 var(--space-4)}
+#discStatus:empty{display:none}
+.compare-metrics{margin:var(--space-6) 0}
+.cmp-metric{padding:var(--space-3);gap:var(--space-2)}
+.compare-table{margin-top:var(--space-4);row-gap:0}
+.cmp-row{padding-block:var(--space-3)}
+.compare-note{margin:var(--space-3) 0 0}
+.settings-group{margin:0 0 var(--space-4);padding-block:0}
+.settings-group h2{margin:var(--space-4) 0 var(--space-2);font-size:16px}
+.setting-row{gap:var(--space-4);padding:var(--space-3) 0}
+.setting-row .hint{font-size:12px;margin-top:var(--space-1)}
+.setting-row select{width:160px;min-width:0;max-width:48%;font-size:12px}
+.setting-row input[type=number]{width:90px}
+/* Ordinary form fields/actions are 40px; secondary utility controls are 32px.
+   Do not resize track controls, artwork buttons, navigation or the tonearm. */
+input[type=text]:not(.score-in),input[type=email],input[type=password],input[type=number],select,
+button:not(.res):not(.compare-art):not(.menu-btn):not(.btn-file):not(.scale-btn):not(.fav-btn):not(.icon-close):not(.more-btn):not(.nudge):not(.track button),
+#dl,#cmpDownload,.collection-download{min-height:var(--control-height)}
+button.btn-file,.compact-control,.setting-row select,.setting-row input[type=number],#cmpOrder,#discArtist,.compare-card select,.fade-opt input[type=number],.scrubber-bounds input[type=number]{min-height:var(--compact-height);padding:6px 12px;font-size:12px;line-height:18px}
+/* Override the generic height for intentionally compact fields. */
+input.compact-control,select.compact-control,.setting-row select,.setting-row input[type=number],#cmpOrder,#discArtist,.compare-card select,.fade-opt input[type=number],.scrubber-bounds input[type=number]{min-height:var(--compact-height)}
+#savedFilter{min-width:160px}
+#dl,#cmpDownload,.collection-download{display:inline-flex;align-items:center;justify-content:center;margin:0;padding:8px 16px;line-height:1.5}
+.export-actions,#cmpPreviewActions,.collection-actions{display:flex;align-items:center;flex-wrap:wrap;margin-top:var(--space-4)}
+.export-actions:not(:has(#dl:not(.hide),#shareRow:not(.hide))){display:none}
+#shareRow{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2);margin:0;min-width:0;max-width:100%}
+#shareMsg{overflow-wrap:anywhere;max-width:100%}
+/* Every exporter uses equal-width format/resolution/background fields. */
+.export-section{margin-top:var(--space-6)}
+.export-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-4);align-items:end}
+.export-fields-video{grid-template-columns:repeat(3,minmax(0,1fr)) 100px}
+.export-fields .field{min-width:0;gap:var(--space-2)}
+.export-fields select,.export-fields input[type=number]{width:100%!important;min-width:0}
+.background-field{display:flex;gap:var(--space-2);align-items:center;min-width:0}
+.background-field select{flex:1;min-width:0}
+.background-field input[type=color]{width:var(--control-height);height:var(--control-height);flex:none}
+.export-estimate{margin:0}
+.live-wrap{margin-top:var(--space-4)}
+.deck{gap:var(--space-8);margin-bottom:var(--space-6)}
+.vinyl-readout{gap:var(--space-3);margin-bottom:var(--space-4)}
+.scrubber-box,.fade-opts{margin-top:var(--space-4);padding-top:var(--space-4)}
+.scrubber-box{gap:var(--space-3)}
+#rankingConfirm{padding:var(--panel-pad)}
+.confirm-actions{margin-top:var(--space-4);padding-top:var(--space-4)}
+.confirm-album{margin:var(--space-4) 0}
+@media(max-width:760px){
+  .export-fields,.export-fields-video{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+  :root{--page-gutter:16px;--section-space:24px;--panel-pad:12px;--panel-gap:12px;--small-cover:44px}
+  .compare-grid,.compare-table{column-gap:var(--panel-gap)}
+  .compare-card{padding:var(--space-2)}
+  .collection-album{grid-template-columns:17px var(--small-cover) minmax(0,1fr) auto;gap:var(--space-2)}
+  .distribution-row{gap:var(--space-2)}
+  .acc-stat-val{font-size:20px}
+  .saved-left{min-width:0}
+  .deck{gap:var(--space-6)}
+  .setting-row{gap:var(--space-3)}
+  .export-fields,.export-fields-video{gap:var(--space-3)}
+  .cmp-row{padding-block:var(--space-2)}
+}
+@media(max-width:380px){
+  .export-fields,.export-fields-video{grid-template-columns:minmax(0,1fr)}
+  .acc-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .acc-stat-box:last-child{grid-column:1/-1}
+  .deck-meta{min-width:0}
+}
+
 </style>
 </head>
 <body>
@@ -1132,8 +1257,8 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
       <div class="section" id="sec-export">
         <h2>export</h2>
         <div class="export-controls">
-          <div class="row" style="gap:16px">
-            <div class="field" style="flex:1;min-width:180px">
+          <div class="export-fields export-fields-video">
+            <div class="field">
               <label for="aspect">format</label>
               <select id="aspect" aria-label="Export format">
                 <option value="landscape">16:9</option>
@@ -1141,7 +1266,7 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
                 <option value="square">1:1 square</option>
               </select>
             </div>
-            <div class="field" style="flex:1;min-width:180px">
+            <div class="field">
               <label for="resolution">resolution</label>
               <select id="resolution" aria-label="Export resolution">
                 <option value="720p">720p - 1280 × 720</option>
@@ -1150,9 +1275,9 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
                 <option value="2160p">2160p - 3840 × 2160</option>
               </select>
             </div>
-            <div class="field" style="flex:1;min-width:180px">
+            <div class="field">
               <label for="bgStyle">background</label>
-              <div class="row" style="gap:8px;flex-wrap:nowrap">
+              <div class="background-field">
                 <select id="bgStyle" aria-label="Background style" style="flex:1;min-width:0">
                   <option value="blur" selected>blurred album cover</option>
                   <option value="black">pure black</option>
@@ -1190,11 +1315,11 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
         <canvas id="cv" class="out-cv hide" width="1920" height="1080"></canvas>
         <img id="photoPreview" class="hide" alt="Ranking photo preview">
         <video id="vid" controls class="hide"></video>
-        <div><a id="dl" class="hide">download</a></div>
-        <div id="shareRow" class="hide" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px">
+        <div class="export-actions"><a id="dl" class="hide">download</a>
+        <div id="shareRow" class="hide">
           <button id="shareBtn" type="button">copy share link</button>
           <span id="shareMsg" role="status" style="font-size:12px;color:var(--text-dim);word-break:break-all"></span>
-        </div>
+        </div></div>
 
         <div id="savePromptBanner" class="save-prompt hide" role="region" aria-label="Save your rankings">
           <div class="save-prompt-txt"><b>save your rankings</b> — create a free account to keep all your album scores and sync them across devices.</div>
@@ -1210,9 +1335,9 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
   <!-- ==================== ACCOUNT & SAVED RANKINGS VIEW ==================== -->
   <div id="accountView" class="hide">
     <section class="section">
-      <div class="row" style="justify-content:space-between;margin-bottom:16px">
+      <div class="page-intro">
         <div>
-          <h1 style="margin:0 0 6px">account</h1>
+          <h1>account</h1>
           <p class="muted" style="margin:0">Save your album rankings and access them across your devices.</p>
         </div>
       </div>
@@ -1233,7 +1358,7 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
       </div>
 
       <div class="acc-card" id="accAuthCard">
-        <div id="accSignedInBox" class="hide" style="display:grid;gap:8px">
+        <div id="accSignedInBox" class="hide">
           <div class="row" style="justify-content:space-between">
             <div class="row" style="gap:10px">
               <span class="acc-dot" aria-hidden="true"></span>
@@ -1244,7 +1369,7 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
           <p class="fs-12 muted" style="margin:0">Signed in. Every album you rate is saved to your account when exported.</p>
         </div>
 
-        <div id="accLoginBox" style="display:grid;gap:14px">
+        <div id="accLoginBox">
           <p class="fs-12 muted" style="margin:0">Sign in to save all your rankings and keep them synced across devices.</p>
 
           <button type="button" class="google-btn" id="googleSignInBtn">
@@ -1254,7 +1379,7 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
 
           <div class="auth-divider">or with email</div>
 
-          <form id="emailAuthForm" style="display:grid;gap:10px">
+          <form id="emailAuthForm">
             <div class="row">
               <input type="email" id="authEmail" placeholder="email address" required aria-label="Email address">
               <input type="password" id="authPassword" placeholder="password (min 8 chars)" required aria-label="Password">
@@ -1272,10 +1397,10 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
 
     <section class="section" id="collectionInsights">
       <div class="collection-panel">
-        <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">highest rated albums</h2><button type="button" class="btn-file sec" id="collectionViewAll">view all</button></div>
+        <h2 style="margin:0">highest rated albums</h2>
         <div id="collectionTop" class="collection-top"></div>
-        <div class="collection-divider"></div><h2 style="margin:0 0 8px">highest rated tracks</h2><div id="collectionTopTracks" class="collection-top"></div>
-        <div class="collection-divider"></div><h2 style="margin:0 0 12px">rating distribution</h2>
+        <div class="collection-divider"></div><h2 style="margin:0">highest rated tracks</h2><div id="collectionTopTracks" class="collection-top"></div>
+        <div class="collection-divider"></div><h2 style="margin:0">rating distribution</h2>
         <p class="fs-12 muted" id="distributionCaption">track ratings, normalised to /10</p><div id="collectionDistribution"></div>
       </div>
       <div class="collection-panel" style="margin-top:16px">
@@ -1284,12 +1409,12 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
         <div id="discDetails" class="hide">
           <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0"><span class="fs-12 muted" id="discCount"></span><div class="row" style="gap:6px"><button type="button" class="btn-file sec" id="discScale10" aria-pressed="true">/10</button><button type="button" class="btn-file sec" id="discScale5" aria-pressed="false">/5</button><button type="button" class="btn-file sec" id="discRetry">refresh albums</button></div></div>
           <div id="discRows"></div><div id="discMissing" class="hide"><h3>not yet ranked</h3><div id="discMissingRows"></div></div>
-          <div class="collection-panel" style="margin-top:16px"><h2 style="margin:0 0 14px">export options</h2><div class="row" style="align-items:end;gap:12px">
+          <div class="export-section"><h2>export options</h2><div class="export-controls"><div class="export-fields">
             <div class="field"><label for="discAspect">format</label><select id="discAspect"><option value="auto">fit discography</option><option value="landscape">16:9</option><option value="portrait">9:16 (tiktok)</option><option value="square">1:1</option></select></div>
             <div class="field"><label for="discRes">resolution</label><select id="discRes"><option>720p</option><option selected>1080p</option><option>1440p</option><option>2160p</option></select></div>
-            <div class="field"><label for="discBg">background</label><select id="discBg"><option value="black">pure black</option><option value="blur">blurred album covers</option><option value="light">light</option><option value="paper">paper</option><option value="custom">custom colour</option></select></div><input type="color" id="discCustom" class="hide" value="#121a24" aria-label="Custom discography background">
-          </div><p id="discSizeEstimate" class="export-estimate"></p></div>
-          <div class="row" style="margin-top:16px"><button type="button" id="discExport">make discography photo</button><span class="fs-12 muted" id="discExportStatus" role="status"></span></div>
+            <div class="field"><label for="discBg">background</label><div class="background-field"><select id="discBg"><option value="black">pure black</option><option value="blur">blurred album covers</option><option value="light">light</option><option value="paper">paper</option><option value="custom">custom colour</option></select><input type="color" id="discCustom" class="hide" value="#121a24" aria-label="Custom discography background"></div></div>
+          </div>
+          <div class="row"><button type="button" id="discExport">make discography photo</button><span class="fs-12 muted" id="discExportStatus" role="status"></span></div><p id="discSizeEstimate" class="export-estimate"></p></div></div>
           <div id="discPreviewPanel" class="hide"><img id="discPhotoPreview" alt="Discography photo preview"><div class="collection-actions"><a id="discDownload" class="collection-download">download .png</a><button type="button" id="discShare">copy share link</button></div><p id="discShareStatus" class="fs-12 muted" role="status"></p></div>
         </div>
       </div>
@@ -1298,9 +1423,9 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
       <div class="row" style="justify-content:space-between;margin-bottom:16px">
         <h2 style="margin:0">my rankings <span class="muted fs-12" id="savedCountLabel">(0)</span></h2>
         <div class="row">
-          <input type="text" id="savedFilter" placeholder="search albums..." autocomplete="off" enterkeyhint="search" style="min-width:160px;padding:6px 10px;font-size:12px" aria-label="Search saved rankings">
+          <input type="text" id="savedFilter" placeholder="search albums..." autocomplete="off" enterkeyhint="search" class="compact-control" aria-label="Search saved rankings">
           <button type="button" class="btn-file sec" id="favFilter" aria-pressed="false">☆ favourites</button>
-          <select id="savedSort" style="padding:6px 10px;font-size:12px" aria-label="Sort saved rankings">
+          <select id="savedSort" class="compact-control" aria-label="Sort saved rankings">
             <option value="score" selected>highest score</option>
             <option value="recent">most recent</option>
             <option value="title">title a–z</option>
@@ -1317,7 +1442,7 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
 
   <div id="compareView" class="hide">
     <section class="section">
-      <h1>compare albums</h1><p class="muted" style="margin:0 0 20px">Select two saved albums and compare.</p>
+      <h1>compare albums</h1><p class="muted page-intro">Select two saved albums and compare.</p>
       <div class="compare-grid" id="compareCards">
         <div class="compare-card"><button class="compare-art" id="cmpArtA" type="button" aria-label="Select first album"><span>+ select album</span></button><label class="fs-12 muted" for="cmpA">album 01</label><select id="cmpA" aria-label="First album"><option value="">select album</option></select><div id="cmpInfoA"></div></div>
         <div class="compare-card"><button class="compare-art" id="cmpArtB" type="button" aria-label="Select second album"><span>+ select album</span></button><label class="fs-12 muted" for="cmpB">album 02</label><select id="cmpB" aria-label="Second album"><option value="">select album</option></select><div id="cmpInfoB"></div></div>
@@ -1325,18 +1450,17 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
       <p id="cmpStatus" class="compare-note" role="status"></p>
       <div id="compareDetails" class="hide">
         <div id="cmpMetrics" class="compare-metrics"></div>
-        <div class="row" style="justify-content:space-between;margin:24px 0 4px"><h2 style="margin:0">track comparison</h2><select id="cmpOrder" aria-label="Track comparison order" style="font-size:12px"><option value="score">highest score</option><option value="tracklist">track order</option></select></div>
+        <div class="row" style="justify-content:space-between;margin:24px 0 0"><h2 style="margin:0">track comparison</h2><select id="cmpOrder" aria-label="Track comparison order" style="font-size:12px"><option value="score">highest score</option><option value="tracklist">track order</option></select></div>
         <div class="compare-table" id="cmpTracks"></div>
-        <div class="collection-panel" style="margin-top:24px">
-          <h2 style="margin:0 0 14px">export options</h2><div class="row" style="align-items:end;gap:12px">
+        <div class="export-section">
+          <h2>export options</h2><div class="export-controls"><div class="export-fields">
           <div class="field"><label for="cmpAspect">format</label><select id="cmpAspect"><option value="auto">fit tracklist</option><option value="landscape">16:9</option><option value="portrait">9:16 (tiktok)</option><option value="square">1:1</option></select></div>
           <div class="field"><label for="cmpRes">resolution</label><select id="cmpRes"><option>720p</option><option selected>1080p</option><option>1440p</option><option>2160p</option></select></div>
-          <div class="field"><label for="cmpBg">background</label><select id="cmpBg"><option value="black">pure black</option><option value="blur">blurred album covers</option><option value="light">light</option><option value="paper">paper</option><option value="custom">custom colour</option></select></div><input type="color" id="cmpCustom" class="hide" value="#121a24" aria-label="Custom comparison background">
+          <div class="field"><label for="cmpBg">background</label><div class="background-field"><select id="cmpBg"><option value="black">pure black</option><option value="blur">blurred album covers</option><option value="light">light</option><option value="paper">paper</option><option value="custom">custom colour</option></select><input type="color" id="cmpCustom" class="hide" value="#121a24" aria-label="Custom comparison background"></div></div>
           </div>
-        </div>
-        <label class="fade-opt" style="margin:12px 0"><input type="checkbox" id="cmpIncludeStats" checked> include album statistics in photo</label>
-        <p id="cmpSizeEstimate" class="export-estimate"></p>
-        <div class="row" style="margin-top:16px"><button type="button" id="cmpExport">make comparison photo</button><span class="fs-12 muted" id="cmpExportStatus" role="status"></span></div>
+        <label class="fade-opt"><input type="checkbox" id="cmpIncludeStats" checked> include album statistics in photo</label>
+        <div class="row"><button type="button" id="cmpExport">make comparison photo</button><span class="fs-12 muted" id="cmpExportStatus" role="status"></span></div>
+        <p id="cmpSizeEstimate" class="export-estimate"></p></div></div>
         <div id="cmpPreviewPanel" class="hide">
           <img id="cmpPhotoPreview" alt="Comparison photo preview">
           <div id="cmpPreviewActions"><a id="cmpDownload">download .png</a><button type="button" id="cmpShare">copy share link</button></div>
@@ -1346,7 +1470,7 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
     </section>
   </div>
   <div id="settingsView" class="hide">
-    <section class="section"><h1>settings</h1><p class="muted" style="margin:0 0 24px">Customise your album-ranker experience. Preferences are saved on this device.</p>
+    <section class="section"><h1>settings</h1><p class="muted page-intro">Customise your album-ranker experience. Preferences are saved on this device.</p>
       <div class="settings-group"><h2>appearance</h2>
         <label class="setting-row"><div>website theme<span class="hint">dark is the default. export backgrounds are independent.</span></div><select id="prefTheme"><option value="dark">dark</option><option value="light">light</option><option value="system">system</option></select></label>
         <label class="setting-row"><div>reduce interface animations<span class="hint">also respects your device's motion settings.</span></div><input type="checkbox" id="prefMotion"></label>
@@ -1371,7 +1495,7 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
     </section>
   </div>
 </main>
-<footer class="container site-footer"><a href="privacy.html" target="_blank" rel="noopener noreferrer" id="navPrivacyLink">privacy</a></footer>
+<footer class="container site-footer"><a href="privacy.html" target="_blank" rel="noopener noreferrer" id="navPrivacyLink">privacy policy</a></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <dialog id="rankingConfirm" aria-labelledby="confirmTitle">
@@ -3980,11 +4104,10 @@ function collectionArt(s){const art=s.artUrls?.[0]||s.art?.[0]||s.thumb;return a
 function collectionScore(s){return cmpStats(s).avg}
 function discDate(s){const raw=s.releaseDate||s.year||'';if(/^\d{4}$/.test(raw))return raw;const iso=String(raw).match(/^\d{4}-\d{2}-\d{2}/)?.[0];if(!iso)return raw||'release date unavailable';const d=new Date(iso+'T12:00:00Z');return isNaN(d)?iso:d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}
 function collectionAlbum(s,i,score,scale=10,withBar=false){return `<div class="collection-album"><span class="collection-rank">${i===null?'—':String(i+1).padStart(2,'0')}</span>${collectionArt(s)}<div><div class="collection-title">${esc(s.title||'untitled')}</div><div class="fs-12 muted">${esc(withBar?discDate(s):[s.artist,s.year].filter(Boolean).join(' · '))}</div>${withBar&&score!==null?`<div class="collection-bar"><i style="width:${Math.max(0,Math.min(100,score/scale*100))}%;background:${ratingColor(score,scale)}"></i></div>`:''}</div>${score===null?'<span class="fs-12 muted">not rated</span>':`<span class="collection-score cmp-score" style="color:${ratingColor(score,scale)}">${score.toFixed(2)} <small class="fs-12 muted">/ ${scale}</small></span>`}</div>`}
-function renderCollection(items){const list=(items||[]).filter(s=>s.tracks?.length),top=[...list].sort((a,b)=>collectionScore(b)-collectionScore(a)).slice(0,3);$('#collectionTop').innerHTML=top.length?top.map((s,i)=>collectionAlbum(s,i,collectionScore(s))).join(''):'<p class="fs-12 muted">Rate an album to see your top rankings here.</p>';$('#collectionViewAll').disabled=!list.length;
+function renderCollection(items){const list=(items||[]).filter(s=>s.tracks?.length),top=[...list].sort((a,b)=>collectionScore(b)-collectionScore(a)).slice(0,3);$('#collectionTop').innerHTML=top.length?top.map((s,i)=>collectionAlbum(s,i,collectionScore(s))).join(''):'<p class="fs-12 muted">Rate an album to see your top rankings here.</p>';
  const topTracks=list.flatMap(s=>cmpTracks(s).map(t=>({s,t}))).sort((a,b)=>b.t.score-a.t.score||String(a.t.name).localeCompare(String(b.t.name))).slice(0,5);$('#collectionTopTracks').innerHTML=topTracks.length?topTracks.map(({s,t},i)=>`<div class="collection-album"><span class="collection-rank">${String(i+1).padStart(2,'0')}</span>${collectionArt(s)}<div><div class="collection-title">${esc(t.name)}</div><div class="fs-12 muted">${esc([s.title,s.artist].filter(Boolean).join(' · '))}</div></div><span class="collection-score cmp-score" style="color:${ratingColor(t.score,10)}">${t.score.toFixed(2)} <small class="fs-12 muted">/ 10</small></span></div>`).join(''):'<p class="fs-12 muted">No rated tracks yet.</p>';
  const bins=Array(11).fill(0);for(const s of list)for(const t of cmpTracks(s))bins[Math.max(0,Math.min(10,Math.round(t.score)))]++;const max=Math.max(1,...bins),total=bins.reduce((a,b)=>a+b,0);$('#distributionCaption').textContent=total?`${total} track ratings · grouped by nearest whole score /10`:'No track ratings yet.';$('#collectionDistribution').innerHTML=bins.map((n,i)=>`<div class="distribution-row"><span>${i}</span><div class="collection-bar" role="img" aria-label="${i}/10: ${n} tracks"><i style="width:${n/max*100}%;background:${ratingColor(i,10)}"></i></div><span class="distribution-count">${n} ${n===1?'track':'tracks'}</span></div>`).join('');
  const artists=new Map();for(const s of list){const name=String(s.artist||'').trim(),key=artistKey(name);if(name&&key){const a=artists.get(key)||{name,count:0};a.count++;artists.set(key,a)}}const select=$('#discArtist'),old=select.value;select.innerHTML='<option value="">select artist</option>'+[...artists].sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([key,a])=>`<option value="${esc(key)}">${esc(a.name)} (${a.count})</option>`).join('');if(artists.has(old)){select.value=old;renderDiscography()}else{resetDiscography();$('#discStatus').textContent=artists.size?'Select an artist from your ranked albums.':'Rate an album to start a discography ranking.'}}
-$('#collectionViewAll').onclick=()=>{if(onlyFavourites)$('#favFilter').click();$('#savedFilter').value='';$('#savedSort').value='score';renderSavedRankings(cachedAccountList);scrollToPreviewEl($('#myRankingsSection'))};
 function discRated(){return cachedAccountList.filter(s=>s.tracks?.length&&artistKey(s.artist)===discArtistKey).sort((a,b)=>collectionScore(b)-collectionScore(a)||String(a.title).localeCompare(String(b.title)))}
 function discTitleKey(s){return searchFold(s.title).replace(/\s+(explicit|clean)$/, '')}
 function discRowsData(){const rated=discRated(),map=new Map(discCatalog.map(s=>[discTitleKey(s),s]));const enriched=rated.map(s=>{const c=map.get(discTitleKey(s));return {...s,releaseDate:s.releaseDate||c?.releaseDate||'',artUrls:s.artUrls?.length?s.artUrls:c?.art||[]}});const keys=new Set(rated.map(discTitleKey));return {rated:enriched,missing:discCatalog.filter(s=>!keys.has(discTitleKey(s))).sort((a,b)=>String(a.releaseDate||'9999').localeCompare(String(b.releaseDate||'9999'))||a.title.localeCompare(b.title))}}
