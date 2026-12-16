@@ -3178,8 +3178,10 @@ function getVinylSurface(){
   const S=1120,C=S/2,R=C-1,c=document.createElement('canvas');c.width=S;c.height=S;
   const g=c.getContext('2d');
   g.save();g.beginPath();g.arc(C,C,R,0,Math.PI*2);g.clip();
-  const base=g.createRadialGradient(C,C,0,C,C,R);
-  base.addColorStop(0,'#101010');base.addColorStop(.38,'#141414');base.addColorStop(.85,'#0e0e0e');base.addColorStop(1,'#090909');
+  // v7 CSS used a farthest-corner radial gradient; convert its stops to disc radii.
+  // Keep the original soft-edged grey bands, omitting the ring nearest the label.
+  const base=g.createRadialGradient(C,C,0,C,C,R*Math.SQRT2);
+  for(const [p,color] of [[0,'#080808'],[.38,'#080808'],[.385,'#1f1f1f'],[.392,'#1f1f1f'],[.395,'#080808'],[.50,'#080808'],[.505,'#222222'],[.512,'#222222'],[.515,'#080808'],[.63,'#080808'],[.635,'#1f1f1f'],[.642,'#1f1f1f'],[.645,'#070707'],[1,'#070707']])base.addColorStop(p,color);
   g.fillStyle=base;g.fillRect(0,0,S,S);
   // Broad, smoothly tapered opposing reflections, not filled wedges or local spots.
   let light;
@@ -3196,11 +3198,6 @@ function getVinylSurface(){
     for(const [at,alpha] of [[0,0],[.24,0],[.38,.09],[.5,.21],[.62,.09],[.76,0],[1,0]])light.addColorStop(at,`rgba(255,255,255,${alpha})`);
   }
   g.fillStyle=light;g.fillRect(0,0,S,S);
-  // Classic v7-inspired groove pattern: four clean rings and an unmarked outer lip.
-  for(const fraction of [.42,.56,.73,.91]){
-    g.beginPath();g.arc(C,C,R*fraction,0,Math.PI*2);
-    g.lineWidth=8;g.strokeStyle='rgba(255,255,255,.15)';g.stroke();
-  }
   g.restore();vinylSurface=c;return c;
 }
 function getVinylSprite(){
