@@ -1056,6 +1056,12 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
 .collection-album--bar>div>.muted{grid-column:3;grid-row:2;min-width:0}
 .collection-album--bar .collection-bar{grid-column:3;grid-row:3;margin-top:0;align-self:center}
 .collection-album--bar>.collection-score{grid-column:4;grid-row:3;align-self:center;line-height:1.25;text-align:right;transform:translateY(-4px)}
+.rating-roll{display:inline-block;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rating-entry{position:relative;min-width:0;width:48px}
+.rating-entry>.rating-roll-input{display:flex;visibility:hidden;position:absolute;inset:0;padding:2px 5px;align-items:center;justify-content:flex-end;font-size:16px;font-weight:600;line-height:1.3;color:var(--score-col);pointer-events:none;font-variant-numeric:tabular-nums}
+.rating-entry.rolling>.rating-roll-input{visibility:visible}
+.rating-entry.rolling>.score-in:not(:focus){color:transparent}
+.rating-entry:focus-within>.rating-roll-input{display:none}
 </style>
 </head>
 <body>
@@ -1742,7 +1748,7 @@ window.addEventListener('resize',updateActiveSectionNav,{passive:true});
 function showView(view,opts={}){
   const order=['ranker','compare','account','settings'];
   if(!order.includes(view))view='ranker';
-  const previous=currentView,changed=previous!==view;currentView=view;
+  const previous=currentView,changed=previous!==view;if(changed)resetRatingRollVisit();currentView=view;
   if(changed){cancelAlbumAutoScroll();if(previous==='compare'){finishCompareCascade();closeAllCompareExplorers();}}
   for(const name of order){
     const el=$('#'+name+'View');
@@ -1755,7 +1761,7 @@ function showView(view,opts={}){
   }
   if(!opts.skipTop)resetViewportTop();
   if(view!=='ranker'){releaseNavLock();applyNavHighlight('#'+view);if(view==='account')renderAccountView({animateStats:changed});if(view==='compare')refreshCompare();if(view==='settings')renderPrefs()}
-  else {renderDraft();if(!opts.skipNavSync)updateActiveSectionNav()}
+  else {renderDraft();if(changed&&tracks.length){prevAvgStr='';updAvg(true);queueRatingRolls($('#rankerView'))}if(!opts.skipNavSync)updateActiveSectionNav()}
 }
 
 $('#navPrivacyLink').addEventListener('click',()=>setMobileMenuOpen(false));
@@ -2965,6 +2971,63 @@ $('#step05').onclick=()=>setStep(0.5);$('#step01').onclick=()=>setStep(0.1);
 /* ---------- Odometer Roll on Average Score (vertical digit reels, no bounce) ---------- */
 const ODO_BASE_MS=380, ODO_STEP_MS=80;
 const ODO_REEL=Array.from({length:10},(_,d)=>`<span>${d}</span>`).join('');
+// Rating numbers share the original account summary's 360ms count-up.
+const RATING_ROLL_MS=360;
+function ratingRollValue(value,p){return value*(1-Math.pow(1-Math.max(0,Math.min(1,p)),3))}
+function ratingNumber(value,decimals,key,scale=0){
+ const n=Number(value)||0,str=n.toFixed(decimals);
+ return '<span class="rating-roll" data-rating-roll="'+n+'" data-rating-decimals="'+decimals+'" data-rating-key="'+esc(String(key))+'" data-rating-scale="'+scale+'" role="img" aria-label="'+str+'" style="min-width:'+str.length+'ch">'+str+'</span>';
+}
+let ratingRollFrame=0,ratingRollObserver=null,ratingRollSeen=new Set(),ratingRollActive=new Map(),ratingRollPending=new Set();
+function writeRatingRoll(el,value,done=false){
+ const digits=Number(el.dataset.ratingDecimals)||0,scale=Number(el.dataset.ratingScale)||0;
+ el.textContent=value.toFixed(digits);
+ if(scale)el.style.color=ratingColor(value,scale);
+ if(done&&el.classList.contains('rating-roll-input'))el.parentElement?.classList.remove('rolling');
+}
+function finishRatingRoll(el){
+ if(!el)return;
+ ratingRollObserver?.unobserve(el);ratingRollPending.delete(el);ratingRollActive.delete(el);
+ writeRatingRoll(el,Number(el.dataset.ratingRoll)||0,true);
+}
+function resetRatingRollVisit(){
+ for(const el of [...ratingRollPending,...ratingRollActive.keys()])finishRatingRoll(el);
+ ratingRollObserver?.disconnect();ratingRollObserver=null;ratingRollPending.clear();ratingRollActive.clear();
+ if(ratingRollFrame)cancelAnimationFrame(ratingRollFrame);ratingRollFrame=0;ratingRollSeen.clear();
+}
+function tickRatingRolls(now){
+ ratingRollFrame=0;
+ for(const [el,start] of ratingRollActive){
+  if(!el.isConnected){ratingRollActive.delete(el);continue}
+  const p=motionReduced()?1:Math.min(1,(now-start)/RATING_ROLL_MS);
+  if(p>=1)finishRatingRoll(el);else writeRatingRoll(el,ratingRollValue(Number(el.dataset.ratingRoll)||0,p));
+ }
+ if(ratingRollActive.size)ratingRollFrame=requestAnimationFrame(tickRatingRolls);
+}
+function beginRatingRoll(el){
+ ratingRollObserver?.unobserve(el);ratingRollPending.delete(el);
+ if(!el.isConnected||!el.closest('#'+currentView+'View'))return;
+ const key=el.dataset.ratingKey;
+ if(ratingRollSeen.has(key)||motionReduced()){finishRatingRoll(el);return}
+ ratingRollSeen.add(key);
+ if(el.classList.contains('rating-roll-input')){
+  if(el.parentElement?.querySelector('input')===document.activeElement){finishRatingRoll(el);return}
+  el.parentElement?.classList.add('rolling');
+ }
+ writeRatingRoll(el,0);ratingRollActive.set(el,performance.now());
+ if(!ratingRollFrame)ratingRollFrame=requestAnimationFrame(tickRatingRolls);
+}
+function queueRatingRolls(root){
+ if(!root||!root.closest('#'+currentView+'View'))return;
+ if(!ratingRollObserver&&'IntersectionObserver' in window)ratingRollObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting)beginRatingRoll(entry.target)},{threshold:.05});
+ for(const el of [...ratingRollPending])if(!el.isConnected){ratingRollObserver?.unobserve(el);ratingRollPending.delete(el)}
+ for(const el of root.querySelectorAll('[data-rating-roll]')){
+  if(ratingRollActive.has(el)||ratingRollPending.has(el))continue;
+  if(ratingRollSeen.has(el.dataset.ratingKey)||motionReduced()){finishRatingRoll(el);continue}
+  if(ratingRollObserver){ratingRollPending.add(el);ratingRollObserver.observe(el)}else beginRatingRoll(el);
+ }
+}
+
 function renderAvgDisplay(val,animateRoll){
   const str=val.toFixed(2);
   const host=$('#avg');
@@ -3046,6 +3109,7 @@ function applyTrackRating(row,idx,val,syncScoreInput=true){
   tracks[idx].rating=val;const col=ratingColor(val,scaleMax),pct=(val/scaleMax)*100;
   row.style.setProperty('--score-col',col);row.style.setProperty('--pct',pct+'%');
   const r=row.querySelector('input[type=range]'),s=row.querySelector('.score-in');
+  const roll=row.querySelector('.rating-roll-input');if(roll){ratingRollSeen.add(roll.dataset.ratingKey);roll.dataset.ratingRoll=val;finishRatingRoll(roll)}
   if(r)r.value=val.toFixed(1);if(syncScoreInput&&s)s.value=val.toFixed(1);
   updAvg(true);scheduleSave();scheduleLivePreview();
   if(syncScoreInput&&trackSortMode==='score')reorderTracksLive(idx);   // typing waits until the field is committed
@@ -3069,11 +3133,11 @@ function renderTracks(animateAvgRoll=false,cascadeEntrance=false){
           <button type="button" class="nudge" data-i="${i}" data-d="1" aria-label="Increase rating for ${esc(t.name)}">+</button>
         </div>
       </div>
-      <input type="text" inputmode="decimal" class="score-in" value="${t.rating.toFixed(1)}" data-i="${i}" aria-label="Score for ${esc(t.name)}">
+      <div class="rating-entry"><input type="text" inputmode="decimal" class="score-in" value="${t.rating.toFixed(1)}" data-i="${i}" aria-label="Score for ${esc(t.name)}"><span aria-hidden="true" class="rating-roll-input" data-rating-roll="${t.rating}" data-rating-decimals="1" data-rating-key="${esc('track:'+makeAlbumKey(album.title,album.artist)+':'+i)}" data-rating-scale="${scaleMax}">${t.rating.toFixed(1)}</span></div>
     </div>`;
   }).join('');
   if(cascadeEntrance)observeTrackCascade();
-  updAvg(animateAvgRoll);
+  updAvg(animateAvgRoll);queueRatingRolls($('#tracks'));
 }
 function updatePlayButtons(){
   document.querySelectorAll('.play').forEach(btn=>{const idx=+btn.dataset.i,active=player.playing&&player.idx===idx;btn.textContent=active?'❚❚':'▶';btn.classList.toggle('on',!!active)});
@@ -3123,7 +3187,7 @@ $('#tracks').addEventListener('input',e=>{
     applyTrackRating(e.target.closest('.track'),+e.target.dataset.i,roundStep(n,ratingStep,scaleMax),false);
   }
 });
-$('#tracks').addEventListener('focusin',e=>{if(e.target.classList.contains('score-in'))e.target.select()});
+$('#tracks').addEventListener('focusin',e=>{if(e.target.classList.contains('score-in')){const roll=e.target.parentElement.querySelector('.rating-roll-input');if(roll){ratingRollSeen.add(roll.dataset.ratingKey);finishRatingRoll(roll)}e.target.select()}});
 $('#tracks').addEventListener('focusout',e=>{
   if(!e.target.classList.contains('score-in'))return;
   const i=+e.target.dataset.i,raw=e.target.value.trim().replace(',','.'),n=Number(raw);
@@ -3326,7 +3390,7 @@ function drawRankedListClassic(ctx,t,ranked,o,per,intro,cfg,theme){
     ctx.fillStyle=theme.rowNum;ctx.font=`600 ${fs}px ${CFONT}`;ctx.fillText('#'+(i+1),lx+12,y+rowH/2+fs*.35);
     if(p<=0)continue;
     const e=ease(p),it=ranked[i],isSel=o.sel!==null&&it.i===o.sel;
-    const animVal=p>=1?it.rating:it.rating*e;                 // the number, the bar width and the bar colour all follow this one value
+    const animVal=p>=1?it.rating:ratingRollValue(it.rating,p);                 // the number, the bar width and the bar colour all follow this one value
     ctx.font=`600 ${fs}px ${CFONT}`;
     const scoreW=ctx.measureText(it.rating.toFixed(1)).width,barW=lw-Math.max(92,scoreW+34);
     const finalFill=Math.round(barW*it.rating/o.maxScale),fillW=p>=1?finalFill:Math.round(barW*animVal/o.maxScale);
@@ -3393,7 +3457,7 @@ function drawRankedList(ctx,t,ranked,o,per,intro,cfg,theme){
  for(let i=0;i<n;i++){
   const y=Math.round(top+i*rh),rowH=Math.round(top+(i+1)*rh)-y;if(rowH<=gap)continue;
   const h=rowH-gap,Y=y+gap/2;
-  const p=clamp((t-(intro+(n-1-i)*stag))/dur,0,1),e=ease(p),it=ranked[i],rating=clamp(Number(it.rating)||0,0,o.maxScale||10),value=p>=1?rating:rating*e;
+  const p=clamp((t-(intro+(n-1-i)*stag))/dur,0,1),e=ease(p),it=ranked[i],rating=clamp(Number(it.rating)||0,0,o.maxScale||10),value=p>=1?rating:ratingRollValue(rating,p);
   const ratio=clamp(value/(o.maxScale||10),0,1),col=ratingColor(value,o.maxScale),rgb=renderColourParts(col),scoreInk=readableRankColour(col,light),filled=barW*ratio;
   const selected=o.sel!==null&&it.i===o.sel;
   let nameRight=scoreLeft-pad-iconW,textY=Y+h/2,rankInkColour=ink,scoreColour=ink,fadeInkStart=null;
@@ -3440,7 +3504,7 @@ function drawRankedList(ctx,t,ranked,o,per,intro,cfg,theme){
   // Clip labels and scores to their respective row and column.
   ctx.save();ctx.beginPath();ctx.rect(lx,Y,lw,h);ctx.clip();
   const reveal=smooth((e-.035)/.6);
-  const labelText=(label,x,y,max)=>{ctx.fillText(label,x,y,max);if(fadeInkStart!==null){ctx.save();ctx.beginPath();ctx.rect(fadeInkStart,Y,Math.max(0,lx+filled-fadeInkStart),h);ctx.clip();ctx.fillStyle=light?'#fff':'#000';ctx.fillText(label,x,y,max);ctx.restore()}};
+  const labelText=(label,x,y,max)=>{if(fadeInkStart===null){ctx.fillText(label,x,y,max);return}ctx.save();ctx.beginPath();ctx.rect(lx,Y,Math.max(0,fadeInkStart-lx),h);ctx.rect(lx+filled,Y,Math.max(0,lw-filled),h);ctx.clip();ctx.fillText(label,x,y,max);ctx.restore();ctx.save();ctx.beginPath();ctx.rect(fadeInkStart,Y,Math.max(0,lx+filled-fadeInkStart),h);ctx.clip();ctx.fillStyle=light?'#fff':'#000';ctx.fillText(label,x,y,max);ctx.restore()};
   if(p>0){
    ctx.globalAlpha*=reveal;
    ctx.font='600 '+fs+'px '+CFONT;ctx.fillStyle=rankInkColour;ctx.textAlign='center';labelText('#'+(i+1),lx+rankW/2,textY,Math.max(1,rankW-pad));
@@ -3460,7 +3524,7 @@ function drawRankedList(ctx,t,ranked,o,per,intro,cfg,theme){
 function drawBadge(ctx,t,finalT,avg,maxScale,bx,by,maxR,numSize,lblSize,theme,style='classic'){
   if(t<finalT)return;
   const effAvg=effectiveBadgeAvg(avg,maxScale);
-  const p=ease(Math.min(1,(t-finalT)/.6)),v=effAvg*ease(Math.min(1,(t-finalT)/1.1)),r=maxR*p;
+  const p=ease(Math.min(1,(t-finalT)/.6)),v=ratingRollValue(effAvg,Math.min(1,(t-finalT)/1.1)),r=maxR*p;
   ctx.fillStyle=ratingColor(v,maxScale);ctx.beginPath();ctx.arc(bx,by,r,0,Math.PI*2);ctx.fill();
   ctx.strokeStyle=theme.badgeCut;ctx.lineWidth=6;ctx.stroke();
   if(p>.7){
@@ -3991,40 +4055,13 @@ async function startRankingVideo(forceSilent=false){
 /* ---------- Account Stats Count-Up & Saved Rankings Management ---------- */
 let statsRaf=null;
 function animateAccountStats(items,animate=true){
-  if(motionReduced()){animate=false;if(statsRaf){cancelAnimationFrame(statsRaf);statsRaf=null}}
-  const albumCount=(items||[]).length;
-  let trackCount=0,normSum=0,normCount=0;
-  for(const snap of (items||[])){
-    const maxS=snap.scaleMax===5?5:10;
-    const ts=snap.tracks||[];
-    trackCount+=ts.length;
-    for(const t of ts){
-      normSum+=((Number(t.rating)||0)/maxS)*10;
-      normCount++;
-    }
-  }
-  const avgVal=normCount?(normSum/normCount):0;
-  if(!animate){
-    if(statsRaf){cancelAnimationFrame(statsRaf);statsRaf=null}
-    $('#statAlbumCount').textContent=albumCount;$('#statTrackCount').textContent=trackCount;
-    $('#statAvgScore').textContent=avgVal.toFixed(2);
-    $('#statAvgScore').style.color=normCount?ratingColor(avgVal,10):'var(--text)';
-    return;
-  }
-  if(statsRaf)cancelAnimationFrame(statsRaf);
-  const start=performance.now(),dur=360;
-  function tick(now){
-    const p=clamp((now-start)/dur,0,1);
-    const e=1-Math.pow(1-p,3);
-    $('#statAlbumCount').textContent=Math.round(albumCount*e);
-    $('#statTrackCount').textContent=Math.round(trackCount*e);
-    const curAvg=avgVal*e;
-    $('#statAvgScore').textContent=curAvg.toFixed(2);
-    $('#statAvgScore').style.color=normCount?ratingColor(curAvg,10):'var(--text)';
-    if(p<1)statsRaf=requestAnimationFrame(tick);
-    else statsRaf=null;
-  }
-  statsRaf=requestAnimationFrame(tick);
+ const albumCount=(items||[]).length;let trackCount=0,normSum=0;
+ for(const snap of items||[]){const maxS=snap.scaleMax===5?5:10;const ts=snap.tracks||[];trackCount+=ts.length;for(const t of ts)normSum+=(Number(t.rating)||0)/maxS*10}
+ const avg=trackCount?normSum/trackCount:0;
+ for(const [id,value,decimals,scale] of [['statAlbumCount',albumCount,0,0],['statTrackCount',trackCount,0,0],['statAvgScore',avg,2,trackCount?10:0]]){
+  const host=$('#'+id);host.style.color='';host.innerHTML=ratingNumber(value,decimals,id,scale);
+ }
+ queueRatingRolls($('#accountView'));
 }
 
 function mergeHistories(localList,remoteList){
@@ -4069,7 +4106,7 @@ async function deleteSavedRanking(albumKey){
   cachedAccountList=cachedAccountList.filter(h=>makeAlbumKey(h.title,h.artist)!==albumKey);
   const list=$('#savedList');
   for(const card of list.querySelectorAll('.saved-item'))if(card.dataset.key===albumKey)card.remove();
-  $('#savedCountLabel').textContent=`(${cachedAccountList.length})`;
+  $('#savedCountLabel').innerHTML='('+ratingNumber(cachedAccountList.length,0,'saved-count')+')';queueRatingRolls($('#savedCountLabel'));
   $('#savedEmpty').classList.toggle('hide',list.children.length>0);
   if(!list.children.length)$('#savedEmptyMsg').textContent=cachedAccountList.length?(onlyFavourites?'no favourite albums match this filter.':`no saved albums match "${$('#savedFilter').value.trim()}".`):'no saved rankings yet. search, rate, and save or export an album.';
   animateAccountStats(cachedAccountList,false);renderCollection(cachedAccountList);
@@ -4099,7 +4136,7 @@ function renderSavedRankings(items,opts={}){
     list=[...list].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   }
 
-  $('#savedCountLabel').textContent=`(${(items||[]).length})`;
+  $('#savedCountLabel').innerHTML='('+ratingNumber((items||[]).length,0,'saved-count')+')';
   $('#savedEmpty').classList.toggle('hide',list.length>0);
   $('#savedEmptyMsg').textContent=(items||[]).length&&!list.length
     ?(onlyFavourites?'no favourite albums match this filter.':`no saved albums match "${rawQ}".`)
@@ -4119,11 +4156,11 @@ function renderSavedRankings(items,opts={}){
           <div class="saved-cover">${thumb?`<img src="${esc(thumb)}" alt="" loading="lazy">`:'<span class="dim">♪</span>'}</div>
           <div class="saved-meta">
             <div class="saved-title"><span class="saved-title-text">${esc(snap.title)}</span><button type="button" class="fav-btn" title="${snap.favorite?'remove from favourites':'add to favourites'}" aria-label="${snap.favorite?'Remove from favourites':'Add to favourites'}" aria-pressed="${!!snap.favorite}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.3.9-4.55 4.43 1.08 6.27L12 17.35l-5.63 2.95 1.08-6.27L2.9 9.6l6.3-.9z"/></svg></button></div>
-            <div class="saved-sub">${esc([snap.artist,snap.year,`${ts.length} tracks`,fmtDate(snap.updatedAt)].filter(Boolean).join(' · '))}</div>
+            <div class="saved-sub">${[esc(snap.artist||""),esc(snap.year||""),ratingNumber(ts.length,0,"saved-tracks-count:"+key)+" tracks",esc(fmtDate(snap.updatedAt))].filter(Boolean).join(" · ")}</div>
           </div>
         </div>
         <div class="saved-right">
-          <div class="saved-avg" style="color:${col}">${avg.toFixed(2)} <span class="dim fs-12">/ ${maxS}</span></div>
+          <div class="saved-avg" style="color:${col}">${ratingNumber(avg,2,"saved-avg:"+key,maxS)} <span class="dim fs-12">/ ${maxS}</span></div>
           <button type="button" class="btn-file sec toggle-tracks-btn">tracks</button>
           <button type="button" class="btn-file open-saved-btn">open</button>
           <button type="button" class="btn-file danger del-saved-btn" title="Shift + click to delete without confirmation">delete</button>
@@ -4135,12 +4172,12 @@ function renderSavedRankings(items,opts={}){
           return `<div class="saved-track-row">
             <span class="dim">#${idx+1}</span>
             <span>${esc(t.name)}</span>
-            <span style="text-align:right;font-weight:600;color:${ratingColor(r,maxS)}">${r.toFixed(1)}</span>
+            <span style="text-align:right;font-weight:600;color:${ratingColor(r,maxS)}">${ratingNumber(r,1,"saved-track:"+key+":"+idx+":"+t.name,maxS)}</span>
           </div>`;
         }).join('')}
       </div>
     </div>`;
-  }).join('');
+  }).join('');queueRatingRolls($('#accountView'));
 }
 
 let cachedAccountList=[],onlyFavourites=false;
@@ -4206,7 +4243,7 @@ $('#savedList').addEventListener('click',async e=>{
   const key=card.dataset.key;
   if(e.target.closest('.fav-btn')){await toggleFavourite(key,e.target.closest('.fav-btn'));return}
   if(e.target.closest('.toggle-tracks-btn')){
-    card.querySelector('.saved-tracks').classList.toggle('hide');
+    card.querySelector('.saved-tracks').classList.toggle('hide');queueRatingRolls(card);
     return;
   }
   if(e.target.closest('.del-saved-btn')){
@@ -4421,15 +4458,15 @@ for(const x of ['A','B']){
 window.addEventListener('resize',()=>{for(const x of ['A','B'])drawCompareWall(x,true)},{passive:true});
 function orderedComparison(s){const tracks=cmpTracks(s);if($('#cmpOrder').value==='score')tracks.sort((a,b)=>b.score-a.score||a.index-b.index);return tracks}
 function clearComparisonPreview(){++cmpExportGeneration;if(cmpPreview?.objectUrl)URL.revokeObjectURL(cmpPreview.objectUrl);cmpPreview=null;$('#cmpPhotoPreview').removeAttribute('src');$('#cmpDownload').removeAttribute('href');$('#cmpPreviewPanel').classList.add('hide');$('#cmpShareStatus').textContent='';$('#cmpExportStatus').textContent='';$('#cmpShare').disabled=false;}
-function renderCompare(cascadeEntrance=false){finishCompareCascade();const pair=selectedComparison();const renderKey=JSON.stringify([getSession()?.id||'guest',$('#cmpOrder').value,...pair.map(s=>s?[cmpKey(s),s.updatedAt,s.scaleMax,s.tracks?.map(t=>[t.name,t.rating]),s.artUrls?.[0]]:null)]);const selectionChanged=renderKey!==cmpRenderKey;if(selectionChanged){cmpRenderKey=renderKey;clearComparisonPreview()}for(let i=0;i<2;i++){const x=i?'B':'A',s=pair[i],art=$('#cmpArt'+x),info=$('#cmpInfo'+x);art.innerHTML=s?`${s.artUrls?.[0]?`<img alt="${esc(s.title)} cover">`:'<span>no cover</span>'}<span class="art-hint">change album</span>`:'<span>+ select album</span>';if(s?.artUrls?.length){const image=art.querySelector('img');if(image){image.decoding='async';setExplorerArtwork(image,s)}}info.innerHTML=s?`<div class="compare-name">${esc(s.title)}</div><div class="fs-12 muted">${esc([s.artist,s.year].filter(Boolean).join(' · '))}</div><div class="cmp-score" style="color:${ratingColor(cmpStats(s).avg,10)}">${cmpStats(s).avg.toFixed(2)} <span class="fs-12 muted">/ 10</span></div>`:'';const other=pair[1-i];for(const opt of $('#cmp'+x).options)opt.disabled=!!other&&opt.value===cmpKey(other)}
+function renderCompare(cascadeEntrance=false){finishCompareCascade();const pair=selectedComparison();const renderKey=JSON.stringify([getSession()?.id||'guest',$('#cmpOrder').value,...pair.map(s=>s?[cmpKey(s),s.updatedAt,s.scaleMax,s.tracks?.map(t=>[t.name,t.rating]),s.artUrls?.[0]]:null)]);const selectionChanged=renderKey!==cmpRenderKey;if(selectionChanged){cmpRenderKey=renderKey;clearComparisonPreview()}for(let i=0;i<2;i++){const x=i?'B':'A',s=pair[i],art=$('#cmpArt'+x),info=$('#cmpInfo'+x);art.innerHTML=s?`${s.artUrls?.[0]?`<img alt="${esc(s.title)} cover">`:'<span>no cover</span>'}<span class="art-hint">change album</span>`:'<span>+ select album</span>';if(s?.artUrls?.length){const image=art.querySelector('img');if(image){image.decoding='async';setExplorerArtwork(image,s)}}info.innerHTML=s?`<div class="compare-name">${esc(s.title)}</div><div class="fs-12 muted">${esc([s.artist,s.year].filter(Boolean).join(' · '))}</div><div class="cmp-score" style="color:${ratingColor(cmpStats(s).avg,10)}">${ratingNumber(cmpStats(s).avg,2,"compare-avg:"+x+":"+cmpKey(s),10)} <span class="fs-12 muted">/ 10</span></div>`:'';const other=pair[1-i];for(const opt of $('#cmp'+x).options)opt.disabled=!!other&&opt.value===cmpKey(other)}
  refreshCompareExplorers();
- const ready=pair.every(Boolean)&&cmpKey(pair[0])!==cmpKey(pair[1]);$('#compareDetails').classList.toggle('hide',!ready);$('#cmpStatus').textContent=compareItems.length<2?'Save at least two different albums to compare them.':ready?'':'Select two different saved albums.';if(!ready)return;
+ const ready=pair.every(Boolean)&&cmpKey(pair[0])!==cmpKey(pair[1]);$('#compareDetails').classList.toggle('hide',!ready);$('#cmpStatus').textContent=compareItems.length<2?'Save at least two different albums to compare them.':ready?'':'Select two different saved albums.';if(!ready){queueRatingRolls($('#compareView'));return}
  const [a,b]=pair.map(cmpStats);const metrics=[['tracks rated','count',false],['highest score','high',true],['lowest score','low',true],['perfect scores','perfect',false]];
- const metricVal=(s,k,dec)=>`<b${dec?` class="cmp-score" style="color:${ratingColor(s[k],10)}"`:''}>${dec?s[k].toFixed(1):s[k]}</b>`;
- $('#cmpMetrics').innerHTML=metrics.map(([label,k,decimal])=>`<div class="cmp-metric">${metricVal(a,k,decimal)}<span>${label}</span>${metricVal(b,k,decimal)}</div>`).join('');
+ const metricVal=(s,k,dec,side)=>`<b${dec?` class="cmp-score" style="color:${ratingColor(s[k],10)}"`:''}>${ratingNumber(s[k],dec?1:0,'compare-metric:'+side+':'+cmpKey(pair[side])+':'+k,dec?10:0)}</b>`;
+ $('#cmpMetrics').innerHTML=metrics.map(([label,k,decimal])=>`<div class="cmp-metric">${metricVal(a,k,decimal,0)}<span>${label}</span>${metricVal(b,k,decimal,1)}</div>`).join('');
  const lists=pair.map(orderedComparison),max=Math.max(...lists.map(x=>x.length));
- const cell=(t,j)=>!t?'<div class="cmp-row muted"><span>—</span><span>—</span><span>—</span></div>':`<div class="cmp-row"><span class="dim">${j+1}</span><span class="cmp-row-name">${esc(t.name)}<span class="cmp-bar"><i style="width:${t.score*10}%;background:${ratingColor(t.score)}"></i></span></span><span class="cmp-val cmp-score" style="color:${ratingColor(t.score)}">${t.score.toFixed(1)}</span></div>`;
- updateCollectionEstimates();$('#cmpTracks').innerHTML=pair.map(s=>`<h3 class="cmp-list-heading">${esc(s.title)}</h3>`).join('')+Array.from({length:max},(_,j)=>cell(lists[0][j],j)+cell(lists[1][j],j)).join('');
+ const cell=(t,j,side)=>!t?'<div class="cmp-row muted"><span>—</span><span>—</span><span>—</span></div>':`<div class="cmp-row"><span class="dim">${j+1}</span><span class="cmp-row-name">${esc(t.name)}<span class="cmp-bar"><i style="width:${t.score*10}%;background:${ratingColor(t.score)}"></i></span></span><span class="cmp-val cmp-score" style="color:${ratingColor(t.score)}">${ratingNumber(t.score,1,"compare-track:"+side+":"+cmpKey(pair[side])+":"+t.name+":"+(t.i??j),10)}</span></div>`;
+ updateCollectionEstimates();$('#cmpTracks').innerHTML=pair.map(s=>`<h3 class="cmp-list-heading">${esc(s.title)}</h3>`).join('')+Array.from({length:max},(_,j)=>cell(lists[0][j],j,0)+cell(lists[1][j],j,1)).join('');queueRatingRolls($('#compareView'));
  if(cascadeEntrance&&selectionChanged&&currentView==='compare'&&!motionReduced())observeCompareCascade();
 }
 for(const x of ['A','B']){$('#cmp'+x).onchange=()=>{closeCompareExplorer(x);renderCompare(true)};$('#cmpArt'+x).onclick=()=>openCompareExplorer(x)}$('#cmpOrder').onchange=()=>renderCompare();$('#cmpIncludeStats').onchange=()=>{clearComparisonPreview();updateCollectionEstimates()};
@@ -4473,17 +4510,17 @@ let discScale=10,discRequest=0,discCatalog=[],discCatalogState='',discArtistKey=
 function collectionArt(s){const art=s.artUrls?.[0]||s.art?.[0]||s.thumb;return art?`<img class="collection-cover" src="${esc(art)}" alt="" loading="lazy">`:'<span class="collection-cover" aria-hidden="true"></span>'}
 function collectionScore(s){return cmpStats(s).avg}
 function discDate(s){const raw=s.releaseDate||s.year||'';if(/^\d{4}$/.test(raw))return raw;const iso=String(raw).match(/^\d{4}-\d{2}-\d{2}/)?.[0];if(!iso)return raw||'release date unavailable';const d=new Date(iso+'T12:00:00Z');return isNaN(d)?iso:d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}
-function collectionAlbum(s,i,score,scale=10,withBar=false){return `<div class="collection-album${withBar&&score!==null?' collection-album--bar':''}"><span class="collection-rank">${i===null?'—':String(i+1).padStart(2,'0')}</span>${collectionArt(s)}<div><div class="collection-title">${esc(s.title||'untitled')}</div><div class="fs-12 muted">${esc(withBar?discDate(s):[s.artist,s.year].filter(Boolean).join(' · '))}</div>${withBar&&score!==null?`<div class="collection-bar"><i style="width:${Math.max(0,Math.min(100,score/scale*100))}%;background:${ratingColor(score,scale)}"></i></div>`:''}</div>${score===null?'<span class="fs-12 muted">not rated</span>':`<span class="collection-score cmp-score" style="color:${ratingColor(score,scale)}">${score.toFixed(2)} <small class="fs-12 muted">/ ${scale}</small></span>`}</div>`}
+function collectionAlbum(s,i,score,scale=10,withBar=false){return `<div class="collection-album${withBar&&score!==null?' collection-album--bar':''}"><span class="collection-rank">${i===null?'—':String(i+1).padStart(2,'0')}</span>${collectionArt(s)}<div><div class="collection-title">${esc(s.title||'untitled')}</div><div class="fs-12 muted">${esc(withBar?discDate(s):[s.artist,s.year].filter(Boolean).join(' · '))}</div>${withBar&&score!==null?`<div class="collection-bar"><i style="width:${Math.max(0,Math.min(100,score/scale*100))}%;background:${ratingColor(score,scale)}"></i></div>`:''}</div>${score===null?'<span class="fs-12 muted">not rated</span>':`<span class="collection-score cmp-score" style="color:${ratingColor(score,scale)}">${ratingNumber(score,2,(withBar?"disc:":"collection-top:")+cmpKey(s)+":"+scale,scale)} <small class="fs-12 muted">/ ${scale}</small></span>`}</div>`}
 function renderCollection(items){const list=(items||[]).filter(s=>s.tracks?.length),top=[...list].sort((a,b)=>collectionScore(b)-collectionScore(a)).slice(0,3);$('#collectionTop').innerHTML=top.length?top.map((s,i)=>collectionAlbum(s,i,collectionScore(s))).join(''):'<p class="fs-12 muted">Rate an album to see your top rankings here.</p>';
- const topTracks=list.flatMap(s=>cmpTracks(s).map(t=>({s,t}))).sort((a,b)=>b.t.score-a.t.score||String(a.t.name).localeCompare(String(b.t.name))).slice(0,5);$('#collectionTopTracks').innerHTML=topTracks.length?topTracks.map(({s,t},i)=>`<div class="collection-album"><span class="collection-rank">${String(i+1).padStart(2,'0')}</span>${collectionArt(s)}<div><div class="collection-title">${esc(t.name)}</div><div class="fs-12 muted">${esc([s.title,s.artist].filter(Boolean).join(' · '))}</div></div><span class="collection-score cmp-score" style="color:${ratingColor(t.score,10)}">${t.score.toFixed(2)} <small class="fs-12 muted">/ 10</small></span></div>`).join(''):'<p class="fs-12 muted">No rated tracks yet.</p>';
- const bins=Array(11).fill(0);for(const s of list)for(const t of cmpTracks(s))bins[Math.max(0,Math.min(10,Math.round(t.score)))]++;const max=Math.max(1,...bins),total=bins.reduce((a,b)=>a+b,0);$('#distributionCaption').textContent=total?`${total} track ratings · grouped by nearest whole score /10`:'No track ratings yet.';$('#collectionDistribution').innerHTML=bins.map((n,i)=>`<div class="distribution-row"><span>${i}</span><div class="collection-bar" role="img" aria-label="${i}/10: ${n} tracks"><i style="width:${n/max*100}%;background:${ratingColor(i,10)}"></i></div><span class="distribution-count">${n} ${n===1?'track':'tracks'}</span></div>`).join('');
- const artists=new Map();for(const s of list){const name=String(s.artist||'').trim(),key=artistKey(name);if(name&&key){const a=artists.get(key)||{name,count:0};a.count++;artists.set(key,a)}}const select=$('#discArtist'),old=select.value;select.innerHTML='<option value="">select artist</option>'+[...artists].sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([key,a])=>`<option value="${esc(key)}">${esc(a.name)} (${a.count})</option>`).join('');if(artists.has(old)){select.value=old;renderDiscography()}else{resetDiscography();$('#discStatus').textContent=artists.size?'Select an artist from your ranked albums.':'Rate an album to start a discography ranking.'}}
+ const topTracks=list.flatMap(s=>cmpTracks(s).map(t=>({s,t}))).sort((a,b)=>b.t.score-a.t.score||String(a.t.name).localeCompare(String(b.t.name))).slice(0,5);$('#collectionTopTracks').innerHTML=topTracks.length?topTracks.map(({s,t},i)=>`<div class="collection-album"><span class="collection-rank">${String(i+1).padStart(2,'0')}</span>${collectionArt(s)}<div><div class="collection-title">${esc(t.name)}</div><div class="fs-12 muted">${esc([s.title,s.artist].filter(Boolean).join(' · '))}</div></div><span class="collection-score cmp-score" style="color:${ratingColor(t.score,10)}">${ratingNumber(t.score,2,"top-track:"+cmpKey(s)+":"+t.name,10)} <small class="fs-12 muted">/ 10</small></span></div>`).join(''):'<p class="fs-12 muted">No rated tracks yet.</p>';
+ const bins=Array(11).fill(0);for(const s of list)for(const t of cmpTracks(s))bins[Math.max(0,Math.min(10,Math.round(t.score)))]++;const max=Math.max(1,...bins),total=bins.reduce((a,b)=>a+b,0);$('#distributionCaption').innerHTML=total?`${ratingNumber(total,0,'distribution-total')} track ratings · grouped by nearest whole score /10`:'No track ratings yet.';$('#collectionDistribution').innerHTML=bins.map((n,i)=>`<div class="distribution-row"><span>${i}</span><div class="collection-bar" role="img" aria-label="${i}/10: ${n} tracks"><i style="width:${n/max*100}%;background:${ratingColor(i,10)}"></i></div><span class="distribution-count">${ratingNumber(n,0,"distribution:"+i)} ${n===1?'track':'tracks'}</span></div>`).join('');
+ const artists=new Map();for(const s of list){const name=String(s.artist||'').trim(),key=artistKey(name);if(name&&key){const a=artists.get(key)||{name,count:0};a.count++;artists.set(key,a)}}const select=$('#discArtist'),old=select.value;select.innerHTML='<option value="">select artist</option>'+[...artists].sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([key,a])=>`<option value="${esc(key)}">${esc(a.name)} (${a.count})</option>`).join('');if(artists.has(old)){select.value=old;renderDiscography()}else{resetDiscography();$('#discStatus').textContent=artists.size?'Select an artist from your ranked albums.':'Rate an album to start a discography ranking.'}queueRatingRolls($('#accountView'))}
 function discRated(){return cachedAccountList.filter(s=>s.tracks?.length&&artistKey(s.artist)===discArtistKey).sort((a,b)=>collectionScore(b)-collectionScore(a)||String(a.title).localeCompare(String(b.title)))}
 function discTitleKey(s){return searchFold(s.title).replace(/\s+(explicit|clean)$/, '')}
 function discRowsData(){const rated=discRated(),map=new Map(discCatalog.map(s=>[discTitleKey(s),s]));const enriched=rated.map(s=>{const c=map.get(discTitleKey(s));return {...s,releaseDate:s.releaseDate||c?.releaseDate||'',artUrls:s.artUrls?.length?s.artUrls:c?.art||[]}});const keys=new Set(rated.map(discTitleKey));return {rated:enriched,missing:discCatalog.filter(s=>!keys.has(discTitleKey(s))).sort((a,b)=>String(a.releaseDate||'9999').localeCompare(String(b.releaseDate||'9999'))||a.title.localeCompare(b.title))}}
 function clearDiscPreview(){++discExportGeneration;if(discPreview?.objectUrl)URL.revokeObjectURL(discPreview.objectUrl);discPreview=null;$('#discPreviewPanel').classList.add('hide');$('#discPhotoPreview').removeAttribute('src');$('#discDownload').removeAttribute('href');$('#discExportStatus').textContent='';$('#discShareStatus').textContent='';$('#discShare').disabled=false}
 function resetDiscography(){++discRequest;discArtistKey='';discCatalog=[];discCatalogState='';discScale=10;$('#discArtist').value='';$('#discDetails').classList.add('hide');$('#discRows').innerHTML='';$('#discMissingRows').innerHTML='';clearDiscPreview()}
-function renderDiscography(){const {rated,missing}=discRowsData(),key=JSON.stringify([discArtistKey,discScale,rated.map(s=>[s.title,s.updatedAt,s.releaseDate,collectionScore(s)]),missing.map(s=>[s.title,s.releaseDate])]);if(key!==discRenderKey){discRenderKey=key;clearDiscPreview()}const show=!!discArtistKey&&rated.length>0;$('#discDetails').classList.toggle('hide',!show);if(!show)return;$('#discScale10').setAttribute('aria-pressed',String(discScale===10));$('#discScale5').setAttribute('aria-pressed',String(discScale===5));$('#discCount').textContent=`${rated.length} ranked${discCatalogState==='ready'?` · ${missing.length} not yet ranked`:''}`;$('#discRows').innerHTML=rated.map((s,i)=>collectionAlbum(s,i,collectionScore(s)*discScale/10,discScale,true)).join('');$('#discMissing').classList.toggle('hide',!missing.length);$('#discMissingRows').innerHTML=missing.map(s=>collectionAlbum(s,null,null,discScale,true)).join('');$('#discExport').disabled=!rated.length;$('#discRetry').disabled=discCatalogState==='loading';updateCollectionEstimates()}
+function renderDiscography(){const {rated,missing}=discRowsData(),key=JSON.stringify([discArtistKey,discScale,rated.map(s=>[s.title,s.updatedAt,s.releaseDate,collectionScore(s)]),missing.map(s=>[s.title,s.releaseDate])]);if(key!==discRenderKey){discRenderKey=key;clearDiscPreview()}const show=!!discArtistKey&&rated.length>0;$('#discDetails').classList.toggle('hide',!show);if(!show)return;$('#discScale10').setAttribute('aria-pressed',String(discScale===10));$('#discScale5').setAttribute('aria-pressed',String(discScale===5));$('#discCount').innerHTML=`${ratingNumber(rated.length,0,'disc-count:'+discArtistKey)} ranked${discCatalogState==='ready'?` · ${ratingNumber(missing.length,0,'disc-missing:'+discArtistKey)} not yet ranked`:''}`;$('#discRows').innerHTML=rated.map((s,i)=>collectionAlbum(s,i,collectionScore(s)*discScale/10,discScale,true)).join('');$('#discMissing').classList.toggle('hide',!missing.length);$('#discMissingRows').innerHTML=missing.map(s=>collectionAlbum(s,null,null,discScale,true)).join('');$('#discExport').disabled=!rated.length;$('#discRetry').disabled=discCatalogState==='loading';updateCollectionEstimates();queueRatingRolls($('#accountView'))}
 // Resolve a catalogue identity from exact artist names and overlap with albums already ranked.
 // Do not guess a missing discography from a same-name artist with no matching releases.
 async function discCatalogue(artist,rated){const key=artistKey(artist),titles=new Set(rated.map(discTitleKey));const [ap,dzArtists]=await Promise.all([bounded(getJSON('https://itunes.apple.com/search?media=music&entity=musicArtist&limit=15&term='+encodeURIComponent(artist)),7000),bounded(jsonp(dz('search/artist?limit=20&q='+encodeURIComponent(artist)),7000),7500)]);const candidates=[...(ap?.results||[]).filter(a=>a.artistId&&artistKey(a.artistName)===key).slice(0,3).map(a=>({p:'itunes',id:a.artistId})),...(dzArtists?.data||[]).filter(a=>a.id&&artistKey(a.name)===key).slice(0,3).map(a=>({p:'deezer',id:a.id}))];
