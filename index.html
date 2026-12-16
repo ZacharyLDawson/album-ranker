@@ -1076,6 +1076,7 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
 @media(prefers-reduced-motion:reduce){#discMissingRows>.collection-album.cascade-enter{animation:none!important;opacity:.8;transform:none}}
 .ar-social-panel{display:grid;gap:16px;min-width:0}.ar-social-panel h3{font-size:14px;margin:8px 0}.ar-social-panel p{margin:4px 0;overflow-wrap:anywhere}.ar-social-head,.ar-social-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ar-social-head{justify-content:space-between}.ar-social-row input[type=text]{flex:1 1 160px;min-width:0;width:auto}.ar-social-row button{flex:0 0 auto}.ar-social-panel #arSocialCreate,.ar-social-panel #arSocialSearch{align-items:stretch;flex-wrap:nowrap}.ar-social-panel #arSocialCreate input,.ar-social-panel #arSocialSearch input{min-height:var(--control-height);box-sizing:border-box}.ar-social-panel details{border-top:1px solid var(--border);padding:12px 0}.ar-social-panel summary{cursor:pointer;font-size:13px}.ar-social-item{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);min-width:0;flex-wrap:wrap}.ar-social-item>div:first-child{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}.ar-social-item img{width:44px;height:44px;object-fit:cover}.ar-social-item strong{font-size:13px}.ar-social-item .ar-social-row{justify-content:flex-end}.ar-social-profile{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}.ar-social-danger{color:var(--text-muted)}.ar-social-panel .hide{display:none!important}.ar-social-score{font-weight:600;font-variant-numeric:tabular-nums}
 
+.ar-social-onboard{color:var(--text);background:var(--bg-alt);border:1px solid var(--border);padding:var(--panel-padding,16px);width:min(480px,calc(100% - 32px));max-width:100%;box-sizing:border-box}.ar-social-onboard[open]{display:grid;gap:12px}.ar-social-onboard::backdrop{background:rgba(0,0,0,.7)}.ar-social-onboard h2,.ar-social-onboard p{margin:0}.ar-social-onboard form{flex-wrap:nowrap;align-items:stretch}.ar-social-onboard input[type=text]{min-width:0;min-height:var(--control-height)}.ar-social-onboard #arSocialOnboardStatus:empty{display:none}.ar-social-onboard #arSocialOnboardLater{justify-self:start}
 </style>
 </head>
 <body>
@@ -1452,6 +1453,13 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
    <form id="arSocialCreate" class="ar-social-row"><input type="text" id="arSocialName" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="username" aria-label="Unique username"><button type="submit">save username</button></form>
    <p class="fs-12 muted">3–24 letters, numbers or underscores.</p>
   </div>
+  <dialog id="arSocialOnboard" class="ar-social-onboard" aria-labelledby="arSocialOnboardTitle">
+   <h2 id="arSocialOnboardTitle">choose your username</h2>
+   <p class="fs-12 muted">Set up your account profile. Choose an alias, not your real name. Your profile is private by default.</p>
+   <form id="arSocialOnboardForm" class="ar-social-row"><input type="text" id="arSocialOnboardName" required minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="username" aria-label="Unique username"><button type="submit" id="arSocialOnboardSave">save username</button></form>
+   <p class="fs-12 muted">3–24 letters, numbers or underscores.</p><p class="fs-12" id="arSocialOnboardStatus" role="status" aria-live="polite"></p>
+   <button type="button" class="sec" id="arSocialOnboardLater">not now</button>
+  </dialog>
   <div id="arSocialOwner" class="hide">
    <div class="ar-social-head"><strong id="arSocialHandle"></strong><div class="ar-social-row"><label for="arSocialVisibility" class="fs-12 muted">visibility</label><select id="arSocialVisibility"><option value="private">private</option><option value="public">public</option></select><button type="button" class="sec" id="arSocialShare">copy profile link</button></div></div>
    <p id="arSocialPrivacyNote" class="fs-12 muted"></p>
@@ -1871,6 +1879,9 @@ function getCloudBackend(){
 }
 const authClient=window.supabase?.createClient(DEFAULT_SUPABASE_URL,DEFAULT_SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const AUTH_REDIRECT='https://zacharyldawson.github.io/album-ranker/';
+const AR_AUTH_RETURN='albumRanker_googleReturn_v1';
+function markAuthReturn(on){try{if(on)sessionStorage.setItem(AR_AUTH_RETURN,'1');else sessionStorage.removeItem(AR_AUTH_RETURN)}catch(e){}}
+function hasAuthReturn(){try{return sessionStorage.getItem(AR_AUTH_RETURN)==='1'}catch(e){return false}}
 let cloudSession=null;
 function getSession(){return cloudSession?.user?.id?{mode:'cloud',id:cloudSession.user.id,email:cloudSession.user.email,token:cloudSession.access_token}:null}
 localStorage.removeItem(STORAGE_SESSION);
@@ -4280,7 +4291,7 @@ function handleSessionChange(session){
   setTimeout(()=>{renderDraft();updateSavePrompt();if(currentView==='account')renderAccountView();if(currentView==='compare')refreshCompare()},0);
 }
 $('#googleSignInBtn').onclick=async()=>{
-  try{await cloudReady();const {error}=await authClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:AUTH_REDIRECT}});if(error)throw error;}catch(e){accStatus(e.message,true)}
+  try{await cloudReady();markAuthReturn(true);const {error}=await authClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:AUTH_REDIRECT,queryParams:{prompt:'select_account'}}});if(error)throw error;}catch(e){markAuthReturn(false);accStatus(e.message,true)}
 };
 async function handleEmailAuth(endpoint){
   const email=$('#authEmail').value.trim(),password=$('#authPassword').value;
@@ -4297,7 +4308,7 @@ async function handleEmailAuth(endpoint){
 $('#emailAuthForm').addEventListener('submit',e=>{e.preventDefault();handleEmailAuth('signin')});
 $('#emailSignUpBtn').addEventListener('click',()=>handleEmailAuth('signup'));
 $('#accSignOutBtn').onclick=async()=>{
-  try{keepDraft();clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;const {error}=await authClient.auth.signOut({scope:'local'});if(error)throw error;handleSessionChange(null);await renderAccountView()}catch(e){accStatus(e.message,true)}
+  try{keepDraft();clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;const {error}=await authClient.auth.signOut({scope:'local'});if(error)throw error;markAuthReturn(false);handleSessionChange(null);arSocial.reset();await renderAccountView()}catch(e){accStatus(e.message,true)}
 };
 
 $('#savedFilter').oninput=()=>renderSavedRankings(cachedAccountList);
@@ -4767,9 +4778,9 @@ const arSocial = (()=>{
  const el=id=>document.getElementById('arSocial'+id);
  const valid=s=>/^[a-z0-9_]{3,24}$/.test(s);
  const normalize=s=>String(s||'').trim().replace(/^@/,'').toLowerCase();
- let owner=null,home=null,viewed='',epoch=0,readSeq=0,homeSeq=0,tasteSeq=0,busy=false,initialLink=true;
+ let owner=null,home=null,viewed='',epoch=0,readSeq=0,homeSeq=0,tasteSeq=0,busy=false,initialLink=true,prompted=false;
  const visible=(id,yes)=>el(id).classList.toggle('hide',!yes);
- const status=(message='')=>{el('Status').textContent=message};
+ const status=(message='')=>{el('Status').textContent=message;if(el('Onboard').open)el('OnboardStatus').textContent=message};
  function node(tag,txt,cls){const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e}
  function button(txt,fn){const b=node('button',txt,'sec');b.type='button';b.onclick=fn;return b}
  function clear(id){el(id).replaceChildren()}
@@ -4777,8 +4788,8 @@ const arSocial = (()=>{
  function row(container,title,sub,actions=[]){const r=node('div',null,'ar-social-item'),left=node('div');left.append(node('strong',title));if(sub)left.append(node('p',sub,'fs-12 muted'));const right=node('div',null,'ar-social-row');right.append(...actions);r.append(left,right);container.append(r);return r}
  function check(uid,gen){return epoch===gen&&(getSession()?.id||null)===uid}
  async function rpc(name,params){if(!authClient)throw Error('Authentication service unavailable.');const {data,error}=await authClient.rpc(name,params);if(error)throw error;return data}
- function reset(){epoch++;readSeq++;homeSeq++;tasteSeq++;owner=getSession()?.id||null;home=null;viewed='';initialLink=true;busy=false;el('Section').removeAttribute('aria-busy');el('Visibility').disabled=false;for(const id of ['Setup','Owner','SearchBox','Refresh'])visible(id,false);for(const id of ['Result','Taste','Collection','Incoming','Connections','Blocks'])clear(id);el('Name').value='';el('Query').value='';el('Visibility').value='private';status();visible('Section',!!owner);}
- function renderHome(data){home=data;visible('Section',true);visible('Refresh',true);visible('Setup',!data.profile);visible('Owner',!!data.profile);visible('SearchBox',true);if(!data.profile)return;
+ function reset(){if(el('Onboard').open)el('Onboard').close();el('OnboardName').value='';el('OnboardStatus').textContent='';el('OnboardSave').disabled=false;el('Handle').textContent='';prompted=false;epoch++;readSeq++;homeSeq++;tasteSeq++;owner=getSession()?.id||null;home=null;viewed='';initialLink=true;busy=false;el('Section').removeAttribute('aria-busy');el('Visibility').disabled=false;for(const id of ['Setup','Owner','SearchBox','Refresh'])visible(id,false);for(const id of ['Result','Taste','Collection','Incoming','Connections','Blocks'])clear(id);el('Name').value='';el('Query').value='';el('Visibility').value='private';status();visible('Section',!!owner);}
+ function renderHome(data){home=data;visible('Section',true);visible('Refresh',true);visible('Setup',!data.profile);visible('Owner',!!data.profile);visible('SearchBox',true);if(!data.profile){if(!prompted&&currentView==='account'&&getSession()){prompted=true;try{el('OnboardStatus').textContent='';el('Onboard').showModal();el('OnboardName').focus()}catch(e){el('Name').focus()}}return}if(el('Onboard').open)el('Onboard').close();
   const {profile}=data;el('Handle').textContent='@'+profile.username;el('Visibility').value=profile.visibility;
   el('PrivacyNote').textContent=profile.visibility==='private'?'Only approved followers can see your shared albums.':'Anyone with your username or link can see your shared albums.';
   const collection=data.collection||[],published=data.published||[];el('PublishedCount').textContent='('+published.length+')';clear('Collection');if(!collection.length)message('Collection','No saved albums yet.');
@@ -4797,10 +4808,10 @@ const arSocial = (()=>{
   catch(e){if(check(uid,gen)&&seq===homeSeq){visible('Refresh',true);status('Could not load profile: '+(e.message||'try again.'))}}
  }
  async function write(action,value='',key='',reason=''){
-  const uid=getSession()?.id||null,gen=epoch;if(!uid||busy)return;busy=true;el('Visibility').disabled=true;el('Section').setAttribute('aria-busy','true');
+  const uid=getSession()?.id||null,gen=epoch;if(!uid||busy)return;busy=true;el('OnboardSave').disabled=true;el('Visibility').disabled=true;el('Section').setAttribute('aria-busy','true');
   try{await rpc('social_write',{p_action:action,p_value:value,p_album_key:key,p_reason:reason});if(!check(uid,gen))return;await refresh({showLoading:false});if(!check(uid,gen))return;if(viewed)await lookup(viewed);if(!check(uid,gen))return;status(action==='create'?'Username saved.':action==='follow'?'Follow request sent.':action==='report'?'Report submitted.':'Saved.')}
   catch(e){if(check(uid,gen)){if(action==='visibility'&&home?.profile)el('Visibility').value=home.profile.visibility;status(e.code==='23505'?'That username is already taken.':(e.message||'Could not save.'))}}
-  finally{if(check(uid,gen)){busy=false;el('Visibility').disabled=false;el('Section').removeAttribute('aria-busy')}}
+  finally{if(check(uid,gen)){busy=false;el('OnboardSave').disabled=false;el('Visibility').disabled=false;el('Section').removeAttribute('aria-busy')}}
  }
  function renderProfile(p){clear('Result');const box=node('div',null,'ar-social-profile');el('Result').append(box);const head=node('div',null,'ar-social-head');head.append(node('h3','@'+p.username),node('span',p.visibility+' profile','fs-12 muted'));box.append(head);
   const actions=node('div',null,'ar-social-row');if(home?.profile&&!p.own){if(p.relation==='none')actions.append(button('request follow',()=>write('follow',p.username)));else actions.append(button(p.relation==='pending'?'cancel request':'unfollow',()=>write('unfollow',p.username)));if(p.mutual)actions.append(button('compare taste',()=>taste(p.username)));actions.append(button('block',()=>write('block',p.username)));const report=node('select');report.setAttribute('aria-label','Report reason');for(const [v,t] of [['','report reason'],['harassment','harassment'],['impersonation','impersonation'],['unsafe_profile','unsafe profile'],['spam','spam'],['other','other']]){const o=node('option',t);o.value=v;report.append(o)}actions.append(report,button('report',()=>{if(report.value)write('report',p.username,'',report.value);else status('Select a report reason.')}));box.append(actions)}
@@ -4815,6 +4826,8 @@ const arSocial = (()=>{
  async function taste(name){const uid=getSession()?.id||null,gen=epoch,seq=++tasteSeq;if(!uid)return;message('Taste','Comparing shared albums…');try{const t=await rpc('social_read',{p_action:'taste',p_username:name});if(!check(uid,gen)||seq!==tasteSeq||viewed!==name)return;clear('Taste');const box=node('div',null,'ar-social-profile');el('Taste').append(box);box.append(node('h3','music taste · @'+name),node('p',`${t.shared} matching shared albums${t.mean_difference!=null?' · average score difference '+t.mean_difference+' / 10':''}`,'fs-12 muted'));box.append(node('p',t.agreement==null?'At least five matching albums are needed for an agreement score.':t.agreement+'% rating agreement'));for(const a of t.matches||[])row(box,a.title,a.artist,[node('span',`you ${a.yours} · them ${a.theirs}`,'fs-12')])}catch(e){if(check(uid,gen)&&seq===tasteSeq)message('Taste',e.message||'Comparison unavailable.')}}
  async function enter(){await refresh();if(initialLink){initialLink=false;const name=normalize(new URLSearchParams(location.search).get('profile'));if(valid(name))await lookup(name)}else if(viewed){await lookup(viewed)}}
  el('Create').addEventListener('submit',e=>{e.preventDefault();const name=normalize(el('Name').value);if(!valid(name)){status('Use 3–24 letters, numbers or underscores.');return}write('create',name)});
+ el('OnboardForm').addEventListener('submit',e=>{e.preventDefault();const name=normalize(el('OnboardName').value);if(!valid(name)){status('Use 3–24 letters, numbers or underscores.');return}write('create',name)});
+ el('OnboardLater').onclick=()=>el('Onboard').close();
  el('Visibility').onchange=()=>write('visibility',el('Visibility').value);
  el('Search').addEventListener('submit',e=>{e.preventDefault();lookup(el('Query').value)});
  el('Refresh').onclick=()=>refresh();
@@ -4827,11 +4840,12 @@ renderPrefs();applyPrefs();applyAlbumDefaults();syncWorkflowNav();
 syncAudioUI();
 syncExportUI();
 (async()=>{
-  const returning=location.hash.includes('access_token=')||new URLSearchParams(location.search).has('code');
+  const returning=hasAuthReturn()||location.hash.includes('access_token=')||new URLSearchParams(location.search).has('code');
   try{
     await cloudReady();
     authClient.auth.onAuthStateChange((event,session)=>{handleSessionChange(session)});
-    if(returning&&getSession()){safeSetHash('#account');showView('account');return}
+    if(returning&&getSession()){markAuthReturn(false);safeSetHash('#account');showView('account');return}
+    markAuthReturn(false);
   }catch(e){syncError(e)}
   showView(['#account','#compare','#settings'].includes(location.hash)?location.hash.slice(1):'ranker');renderDraft();
   try{
