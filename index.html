@@ -422,47 +422,15 @@ details#manual[open] summary::after{content:"[-]"}
 }
 .vinyl-disc{
   width:204px;height:204px;border-radius:50%;position:relative;
-  background:
-    radial-gradient(circle at 34% 30%, rgba(255,255,255,.045) 0 6%, transparent 7%),
-    radial-gradient(circle at 50% 50%, #0f0f0f 0 31%, #090909 31.5% 79%, #050505 79.5% 100%);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.04), inset 0 0 14px rgba(255,255,255,.02), inset 0 0 58px rgba(0,0,0,.82);
-  border:0;
-  display:flex;align-items:center;justify-content:center;
-  overflow:hidden;
-  animation:vinylSpin 1.8s linear infinite;
-  animation-play-state:paused;
+  background:#0c0c0c;border:0;overflow:hidden;
+  animation:vinylSpin 1.8s linear infinite;animation-play-state:paused;
   will-change:transform;
 }
 .vinyl-disc.spinning{animation-play-state:running}
-.vinyl-disc::before{
-  content:"";position:absolute;inset:0;border-radius:50%;
-  background:
-    radial-gradient(ellipse at 68% 26%, rgba(255,255,255,.08) 0 10%, rgba(255,255,255,0) 28%),
-    radial-gradient(ellipse at 34% 74%, rgba(255,255,255,.035) 0 8%, rgba(255,255,255,0) 24%);
-  opacity:.9;
-  pointer-events:none;
-}
-.vinyl-disc::after{
-  content:"";position:absolute;inset:7px;border-radius:50%;
-  background:repeating-radial-gradient(circle at center,
-    rgba(255,255,255,.09) 0 1px,
-    rgba(255,255,255,0) 1.15px 8px,
-    rgba(255,255,255,.025) 8px 8.8px,
-    rgba(255,255,255,0) 8.95px 16px);
-  opacity:.42;pointer-events:none;
-}
-.vinyl-label{
-  width:72px;height:72px;border-radius:50%;
-  background:var(--surface);border:0;
-  position:relative;z-index:2;overflow:hidden;
-  display:flex;align-items:center;justify-content:center;
-}
+.vinyl-sprite{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* Display-only cover fallback for artwork which cannot be exported due to CORS. */
+.vinyl-label{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:35.5%;height:35.5%;border-radius:50%;overflow:hidden}
 .vinyl-label img{width:100%;height:100%;object-fit:cover;display:block}
-.vinyl-label-txt{font-size:15px;font-weight:600;color:var(--text)}
-.vinyl-spindle{
-  position:absolute;width:11px;height:11px;border-radius:50%;
-  background:var(--bg);border:0;z-index:3;
-}
 .tonearm-wrap{
   position:absolute;left:295px;top:-5px;width:82px;height:174px;z-index:5;
   transform-origin:61.5px 19.3px;transform:rotate(0deg);
@@ -478,8 +446,6 @@ details#manual[open] summary::after{content:"[-]"}
   .sleeve{width:182px;height:182px}
   .vinyl-wrap{margin-left:-63px;width:178px;height:178px}
   .vinyl-disc{width:178px;height:178px}
-  .vinyl-label{width:64px;height:64px}
-  .vinyl-spindle{width:9px;height:9px}
   .tonearm-wrap{left:258px;top:-4px;width:72px;height:152px;transform-origin:54px 16.9px}
   .sb-title{font-size:10px}
   .sb-year,.sb-artist{font-size:9px}
@@ -1156,11 +1122,8 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
             </div>
             <div class="vinyl-wrap" id="vinylWrap" aria-hidden="true">
               <div class="vinyl-disc" id="vinylDisc">
-                <div class="vinyl-label">
-                  <img id="vinylArt" alt="" class="hide">
-                  <span id="vinylLblTxt" class="vinyl-label-txt">♪</span>
-                </div>
-                <span class="vinyl-spindle"></span>
+                <canvas id="vinylSprite" class="vinyl-sprite" width="560" height="560" aria-hidden="true"></canvas>
+                <div id="vinylLabelFallback" class="vinyl-label hide"><img id="vinylArt" alt=""></div>
               </div>
             </div>
             <div class="tonearm-wrap" id="tonearm" role="slider" tabindex="0" aria-label="Drag or tap tonearm needle onto vinyl" aria-valuemin="0" aria-valuemax="40" aria-valuenow="0">
@@ -2478,13 +2441,15 @@ function applyCoverState(c){
   coverVersion++;
   if(c){
     $('#cover').src=c.url;$('#cover').classList.remove('hide');$('#coverFallback').classList.add('hide');
-    $('#vinylArt').src=c.url;$('#vinylArt').classList.remove('hide');$('#vinylLblTxt').classList.add('hide');
     album.img=c.img;$('#cn').textContent=c.ok?'':'cover cannot be recorded due to CORS. use "replace cover" for video art.';
   }else{
     $('#cover').removeAttribute('src');$('#cover').classList.add('hide');$('#coverFallback').classList.remove('hide');
-    $('#vinylArt').removeAttribute('src');$('#vinylArt').classList.add('hide');$('#vinylLblTxt').classList.remove('hide');
     album.img=null;$('#cn').textContent='';
   }
+  const fallback=$('#vinylLabelFallback'),art=$('#vinylArt');
+  fallback.classList.toggle('hide',!(c?.url&&!c.img));
+  if(c?.url&&!c.img)art.src=c.url;else art.removeAttribute('src');
+  paintWebsiteVinyl();
   scheduleLivePreview();
 }
 $('#mc').onchange=e=>{
@@ -3172,67 +3137,58 @@ function getTheme(bgStyle,bgCustom){
   return{bg:'#000',text:'#fff',muted:'#8a8a8a',panel:'#0a0a0a',rowBg:'#111',rowNum:'#5a5a5a',border:'#1f1f1f',badgeCut:'#000',emptyBg:'#111'};
 }
 
-let vinylCache={key:'',canvas:null};
-function getVinylSprite(resScale=1){
-  const S=resScale>1?1120:560,k=`${coverVersion}|${S}`;if(vinylCache.key===k&&vinylCache.canvas)return vinylCache.canvas;
-  const C=S/2,R=Math.round(S*274/560),c=document.createElement('canvas');c.width=S;c.height=S;
-  const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+let vinylCache={key:'',canvas:null},vinylSurface=null;
+// Both the interactive disc and every export use this same high-resolution sprite.
+function getVinylSurface(){
+  if(vinylSurface)return vinylSurface;
+  const S=1120,C=S/2,R=C-1,c=document.createElement('canvas');c.width=S;c.height=S;
+  const g=c.getContext('2d');
   g.save();g.beginPath();g.arc(C,C,R,0,Math.PI*2);g.clip();
-
-  const base=g.createRadialGradient(C,C,R*0.3,C,C,R);
-  base.addColorStop(0,'#101010');
-  base.addColorStop(.44,'#0a0a0a');
-  base.addColorStop(.82,'#050505');
-  base.addColorStop(1,'#030303');
+  const base=g.createRadialGradient(C,C,0,C,C,R);
+  base.addColorStop(0,'#101010');base.addColorStop(.38,'#141414');base.addColorStop(.85,'#0e0e0e');base.addColorStop(1,'#090909');
   g.fillStyle=base;g.fillRect(0,0,S,S);
-
-  const grooveStart=R*0.362, grooveEnd=R*0.94;
-  const grooves=32;
-  for(let i=0;i<grooves;i++){
-    const p=i/(grooves-1), rr=grooveStart+(grooveEnd-grooveStart)*p;
-    g.beginPath();g.arc(C,C,rr,0,Math.PI*2);
-    const alpha=(i%6===0)?0.06:(i%2===0?0.032:0.02);
-    g.strokeStyle=`rgba(255,255,255,${alpha})`;
-    g.lineWidth=((i%6===0)?1.55:0.95)*(S/560);
-    g.stroke();
+  // Broad, smoothly tapered opposing reflections, not filled wedges or local spots.
+  let light;
+  if(typeof g.createConicGradient==='function'){
+    light=g.createConicGradient(0,C,C);
+    for(let i=0;i<=120;i++){
+      const t=i/120,a=t*Math.PI*2;
+      const intensity=.24*Math.pow(Math.max(0,Math.cos(a-.60)),12)+.16*Math.pow(Math.max(0,Math.cos(a-.60-Math.PI)),10);
+      light.addColorStop(t,`rgba(255,255,255,${intensity.toFixed(4)})`);
+    }
+  }else{
+    const dx=-Math.sin(.60)*R,dy=Math.cos(.60)*R;
+    light=g.createLinearGradient(C-dx,C-dy,C+dx,C+dy);
+    for(const [at,alpha] of [[0,0],[.24,0],[.38,.09],[.5,.21],[.62,.09],[.76,0],[1,0]])light.addColorStop(at,`rgba(255,255,255,${alpha})`);
   }
-
-  const sheen1=g.createRadialGradient(C+R*0.23,C-R*0.38,R*0.03,C+R*0.23,C-R*0.38,R*0.36);
-  sheen1.addColorStop(0,'rgba(255,255,255,.08)');
-  sheen1.addColorStop(.24,'rgba(255,255,255,.035)');
-  sheen1.addColorStop(1,'rgba(255,255,255,0)');
-  g.fillStyle=sheen1;g.fillRect(0,0,S,S);
-
-  const sheen2=g.createRadialGradient(C-R*0.28,C+R*0.32,R*0.02,C-R*0.28,C+R*0.32,R*0.22);
-  sheen2.addColorStop(0,'rgba(255,255,255,.03)');
-  sheen2.addColorStop(.4,'rgba(255,255,255,.012)');
-  sheen2.addColorStop(1,'rgba(255,255,255,0)');
-  g.fillStyle=sheen2;g.fillRect(0,0,S,S);
-
-  const rim=g.createRadialGradient(C,C,R*0.8,C,C,R);
-  rim.addColorStop(0,'rgba(255,255,255,0)');
-  rim.addColorStop(.88,'rgba(255,255,255,.01)');
-  rim.addColorStop(.975,'rgba(255,255,255,.05)');
-  rim.addColorStop(1,'rgba(0,0,0,.28)');
-  g.fillStyle=rim;g.fillRect(0,0,S,S);
+  g.fillStyle=light;g.fillRect(0,0,S,S);
+  // Fine concentric grooves with subtle track-band accents and a dark groove edge.
+  const count=27;
+  for(let i=0;i<count;i++){
+    const r=R*(.375+.584*i/(count-1)),major=i%5===0;
+    g.beginPath();g.arc(C,C,r+1.8,0,Math.PI*2);g.lineWidth=2.2;g.strokeStyle='rgba(0,0,0,.20)';g.stroke();
+    g.beginPath();g.arc(C,C,r,0,Math.PI*2);g.lineWidth=major?3.4:2.1;g.strokeStyle=major?'rgba(255,255,255,.14)':'rgba(255,255,255,.085)';g.stroke();
+  }
+  g.beginPath();g.arc(C,C,R-2,0,Math.PI*2);g.lineWidth=3;g.strokeStyle='rgba(255,255,255,.055)';g.stroke();
+  g.restore();vinylSurface=c;return c;
+}
+function getVinylSprite(){
+  const key=String(coverVersion);if(vinylCache.key===key&&vinylCache.canvas)return vinylCache.canvas;
+  const surface=getVinylSurface(),S=surface.width,C=S/2,R=C-1,LR=R*.355;
+  const c=document.createElement('canvas');c.width=S;c.height=S;
+  const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(surface,0,0);
+  g.save();g.beginPath();g.arc(C,C,LR,0,Math.PI*2);g.clip();g.fillStyle='#111';g.fillRect(C-LR,C-LR,LR*2,LR*2);
+  if(album.img){
+    const iw=album.img.naturalWidth||album.img.width,ih=album.img.naturalHeight||album.img.height,side=Math.min(iw,ih);
+    if(side>0)g.drawImage(album.img,(iw-side)/2,(ih-side)/2,side,side,C-LR,C-LR,LR*2,LR*2);
+  }else{g.fillStyle='#fff';g.font=`600 ${Math.round(LR*.75)}px ${CFONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText('♪',C,C+2)}
   g.restore();
-
-  const LR=Math.round(R*0.355);
-  g.save();g.beginPath();g.arc(C,C,LR,0,Math.PI*2);g.clip();
-  if(album.img)g.drawImage(album.img,C-LR,C-LR,LR*2,LR*2);
-  else{g.fillStyle='#111';g.fillRect(C-LR,C-LR,LR*2,LR*2);g.fillStyle='#fff';g.font=`600 ${Math.round(LR*0.75)}px ${CFONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText('♪',C,C+2)}
-  g.restore();
-
-  g.beginPath();g.arc(C,C,LR,0,Math.PI*2);g.lineWidth=1.5*(S/560);g.strokeStyle='rgba(255,255,255,.04)';g.stroke();
-  g.beginPath();g.arc(C,C,LR+R*0.012,0,Math.PI*2);g.lineWidth=2*(S/560);g.strokeStyle='rgba(0,0,0,.2)';g.stroke();
-
-  const SR=Math.round(R*0.055);
-  const spindle=g.createRadialGradient(C-(SR*.25),C-(SR*.25),SR*.2,C,C,SR);
-  spindle.addColorStop(0,'#1c1c1c');
-  spindle.addColorStop(.58,'#050505');
-  spindle.addColorStop(1,'#000');
-  g.beginPath();g.arc(C,C,SR,0,Math.PI*2);g.fillStyle=spindle;g.fill();
-  vinylCache={key:k,canvas:c};return c;
+  // No artificial spindle dot: leave the central artwork uninterrupted.
+  vinylCache={key,canvas:c};return c;
+}
+function paintWebsiteVinyl(){
+  const c=$('#vinylSprite');if(!c)return;
+  const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(getVinylSprite(),0,0,c.width,c.height);
 }
 
 let blurCache={key:'',canvas:null};
@@ -3412,7 +3368,7 @@ function buildRenderConfig(forPhoto){
     if(src==='preview'&&selected!==null&&tracks[selected]){npName=tracks[selected].name;selIdx=selected}
     else if(src==='file'&&$('#afile').files[0])npName=$('#afile').files[0].name.replace(/\.[^.]+$/,'');
   }
-  return{aspect,res,W,H,o:{np:npName,sel:selIdx,avg:tracks.reduce((s,t)=>s+t.rating,0)/(tracks.length||1),aspect,res,maxScale:scaleMax,vinyl:useVinyl?getVinylSprite(resScale):null,bgStyle,bgCustom,blurBg:bgStyle==='blur'?getBlurBg(W,H):null}};
+  return{aspect,res,W,H,o:{np:npName,sel:selIdx,avg:tracks.reduce((s,t)=>s+t.rating,0)/(tracks.length||1),aspect,res,maxScale:scaleMax,vinyl:useVinyl?getVinylSprite():null,bgStyle,bgCustom,blurBg:bgStyle==='blur'?getBlurBg(W,H):null}};
 }
 let liveTimer=null;
 function scheduleLivePreview(){clearTimeout(liveTimer);invalidateRankPNG();liveTimer=setTimeout(renderLivePreview,35)}
@@ -4166,16 +4122,15 @@ function updateRankEstimate(){
   if(isMobile)videoBps*=.6;
   const audioBps=$('#asrc').value!=='none'?256000:0;
   const localBytes=((videoBps+audioBps)*duration/8)*1.015;
-  const shareBytes=18*1e6;
   const pngText=rankPNGBytes===null?'calculating…':'~'+formatMB(rankPNGBytes);
-  el.textContent='estimated size · local video ~'+formatMB(localBytes)+' · share video ~'+formatMB(shareBytes)+' · PNG '+pngText;
+  el.textContent='estimated size · video ~'+formatMB(localBytes)+' · photo '+pngText;
 }
 // Collection estimates sample the actual design in a small canvas. Scale compressed bytes by area.
 function sampleExportLayout(full){const f=Math.min(1,960/Math.max(full.width,full.height));return{width:Math.max(1,Math.round(full.width*f)),height:Math.max(1,Math.round(full.height*f)),zoom:full.zoom*f,dx:full.dx*f,dy:full.dy*f}}
 function samplePNGBytes(blob,full,sample){return Math.round(blob.size*(full.width*full.height)/(sample.width*sample.height))}
 const sizeSamples={cmp:{key:'',seq:0,timer:null},disc:{key:'',seq:0,timer:null}};
-function setCollectionExact(kind,bytes){const state=sizeSamples[kind];clearTimeout(state.timer);++state.seq;$('#'+kind+'SizeEstimate').textContent='PNG · '+formatMB(bytes)}
-function queueCollectionEstimate(kind,key,render){const state=sizeSamples[kind],el=$('#'+kind+'SizeEstimate');if(state.key===key)return;state.key=key;clearTimeout(state.timer);const seq=++state.seq;if(!key){el.textContent='';return}el.textContent='estimated PNG · calculating…';state.timer=setTimeout(async()=>{try{const bytes=await render(true);if(seq!==state.seq)return;el.textContent=Number.isFinite(bytes)?'estimated PNG · ~'+formatMB(bytes):'PNG size shown after export'}catch(e){if(seq===state.seq)el.textContent='PNG size shown after export'}},400)}
+function setCollectionExact(kind,bytes){const state=sizeSamples[kind];clearTimeout(state.timer);++state.seq;$('#'+kind+'SizeEstimate').textContent='photo · '+formatMB(bytes)}
+function queueCollectionEstimate(kind,key,render){const state=sizeSamples[kind],el=$('#'+kind+'SizeEstimate');if(state.key===key)return;state.key=key;clearTimeout(state.timer);const seq=++state.seq;if(!key){el.textContent='';return}el.textContent='estimated photo · calculating…';state.timer=setTimeout(async()=>{try{const bytes=await render(true);if(seq!==state.seq)return;el.textContent=Number.isFinite(bytes)?'estimated photo · ~'+formatMB(bytes):'photo size shown after export'}catch(e){if(seq===state.seq)el.textContent='photo size shown after export'}},400)}
 function updateCollectionEstimates(){const pair=selectedComparison();const values=ids=>ids.map(id=>{const el=$('#'+id);return el.type==='checkbox'?el.checked:el.value});const cmpKeyForSize=pair.every(Boolean)&&cmpKey(pair[0])!==cmpKey(pair[1])?JSON.stringify([cmpRenderKey,values(['cmpAspect','cmpRes','cmpBg','cmpCustom','cmpIncludeStats'])]):'';queueCollectionEstimate('cmp',cmpKeyForSize,renderComparisonPhoto);const {rated,missing}=discRowsData();const discKeyForSize=rated.length?JSON.stringify([discRenderKey,values(['discAspect','discRes','discBg','discCustom'])]):'';queueCollectionEstimate('disc',discKeyForSize,renderDiscographyPhoto)}
 for(const id of ['discAspect','discRes','discBg','discCustom'])$('#'+id).addEventListener('change',()=>{$('#discCustom').classList.toggle('hide',$('#discBg').value!=='custom');clearDiscPreview();updateCollectionEstimates()});
 for(const id of ['cmpAspect','cmpRes','cmpBg','cmpCustom'])$('#'+id).addEventListener('change',updateCollectionEstimates);
