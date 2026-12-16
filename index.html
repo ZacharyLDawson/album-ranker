@@ -841,7 +841,8 @@ body>main.container{flex:1 0 auto}
   .cli-logo{white-space:nowrap;flex-shrink:0}
   /* Native font rasterization at rest; promote only the strip during motion. */
   .search-nav-group{--workflow-width:calc(18ch + 48px);display:block;flex:none;overflow:hidden;height:30px}
-  .search-nav-strip{position:relative;left:var(--workflow-width);display:flex;align-items:center;gap:0;height:30px;width:max-content;transform:none;transition:left var(--album-transition-ms,650ms) cubic-bezier(.3,.1,.25,1)}
+  .search-nav-strip{position:relative;left:var(--workflow-width);display:flex;align-items:center;gap:0;height:30px;width:max-content;transform:none;transition:none}
+  .search-nav-group.workflow-motion .search-nav-strip{transition:left var(--album-transition-ms,650ms) cubic-bezier(.3,.1,.25,1)}
   .search-nav-group.revealed .search-nav-strip{left:0}
   .search-nav-strip>a{margin-right:8px;flex:none}
   .search-nav-strip>span{flex:none}
@@ -1081,7 +1082,7 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
 
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="cli-logo" href="#sec-search" data-nav="ranker"><span>album-ranker [exp]</span><span class="cursor" aria-hidden="true"></span></a>
+    <a class="cli-logo" href="#sec-search" data-nav="ranker"><span>album-ranker</span><span class="cursor" aria-hidden="true"></span></a>
     <button type="button" class="menu-btn" id="menuToggleBtn" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="primaryNav">
       <span class="menu-bars" aria-hidden="true"><span></span><span></span><span></span></span>
     </button>
@@ -1683,6 +1684,8 @@ function syncWorkflowNav(){
   if(group.classList.contains('revealed')===loaded)return;
   if(loaded&&window.innerWidth>760&&!motionReduced())navRevealUntil=performance.now()+ALBUM_TRANSITION_MS+80;
   else navRevealUntil=0;
+  // Enable transitions only after a real album-state change, never during initial font/layout loading.
+  clip.classList.add('workflow-motion');
   clip.classList.toggle('revealed',loaded);
   group.classList.toggle('revealed',loaded);group.inert=!loaded;group.setAttribute('aria-hidden',String(!loaded));
 }
