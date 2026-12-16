@@ -2426,7 +2426,7 @@ const artistKey = s => searchFold(s).replace(/^the /,'').replace(/[^\p{L}\p{N}]/
 const artistPopularityCache=new Map();
 const artistIdentity=(p,id)=>id?`${p}:${id}`:'';
 const albumIdentity=(a)=>artistIdentity(a.p,a.artistId)||`${a.p}:name:${artistKey(a.artist)}`;
-function bounded(p,ms=2200){return Promise.race([p.catch(()=>null),new Promise(r=>setTimeout(()=>r(null),ms))])}
+function bounded(p,ms=2200){let timer;return Promise.race([p.catch(()=>null),new Promise(r=>{timer=setTimeout(()=>r(null),ms)})]).finally(()=>clearTimeout(timer))}
 async function discoverArtists(q){
   const batches=await Promise.all(searchVariants(q).map(q=>Promise.all([
     bounded(jsonp('https://itunes.apple.com/search?media=music&entity=musicArtist&attribute=artistTerm&limit=15&term='+encodeURIComponent(q),2100)),
@@ -2992,7 +2992,7 @@ function ratingNumber(value,decimals,key,scale=0){
 let ratingRollFrame=0,ratingRollObserver=null,ratingRollSeen=new Set(),ratingRollActive=new Map(),ratingRollPending=new Set();
 function writeRatingRoll(el,value,done=false){
  const digits=Number(el.dataset.ratingDecimals)||0,scale=Number(el.dataset.ratingScale)||0;
- el.textContent=value.toFixed(digits);
+ const str=value.toFixed(digits);if(el.textContent!==str)el.textContent=str;
  if(scale)el.style.color=ratingColor(value,scale);
  if(done&&el.classList.contains('rating-roll-input'))el.parentElement?.classList.remove('rolling');
 }
@@ -3007,10 +3007,10 @@ function resetRatingRollVisit(){
  if(ratingRollFrame)cancelAnimationFrame(ratingRollFrame);ratingRollFrame=0;ratingRollSeen.clear();
 }
 function tickRatingRolls(now){
- ratingRollFrame=0;
+ ratingRollFrame=0;const reduced=motionReduced();
  for(const [el,start] of ratingRollActive){
   if(!el.isConnected){ratingRollActive.delete(el);continue}
-  const p=motionReduced()?1:Math.min(1,(now-start)/RATING_ROLL_MS);
+  const p=reduced?1:Math.min(1,(now-start)/RATING_ROLL_MS);
   if(p>=1)finishRatingRoll(el);else writeRatingRoll(el,ratingRollValue(Number(el.dataset.ratingRoll)||0,p));
  }
  if(ratingRollActive.size)ratingRollFrame=requestAnimationFrame(tickRatingRolls);
@@ -3099,13 +3099,12 @@ function updAvg(animateRoll=true){
 function reorderTracksLive(movedIdx){
   const wrap=$('#tracks');if(!wrap)return;
   const rows=[...wrap.querySelectorAll('.track')];if(rows.length<2)return;
-  const first=new Map(rows.map(r=>[r,r.getBoundingClientRect().top]));
   const sorted=[...rows].sort((a,b)=>(tracks[+b.dataset.i].rating-tracks[+a.dataset.i].rating)||(+a.dataset.i-+b.dataset.i));
-  let changed=false;
-  sorted.forEach((r,pos)=>{if(r.style.order!==String(pos)){r.style.order=String(pos);changed=true}});
-  if(!changed)return;
-  const reduce=motionReduced();
-  if(reduce||!rows[0].animate)return;
+  if(sorted.every((r,pos)=>r.style.order===String(pos)))return;
+  const animate=!motionReduced()&&!!rows[0].animate;
+  const first=animate?new Map(rows.map(r=>[r,r.getBoundingClientRect().top])):null;
+  sorted.forEach((r,pos)=>{if(r.style.order!==String(pos))r.style.order=String(pos)});
+  if(!animate)return;
   rows.forEach(r=>{
     const dy=first.get(r)-r.getBoundingClientRect().top;
     if(Math.abs(dy)<1)return;
@@ -3266,7 +3265,17 @@ function fitTitle(ctx,title,w,sizes,maxLines,lhFactor){
   const k=sizes.length-1;ctx.font=`600 ${sizes[k]}px ${CFONT}`;
   return{size:sizes[k],lh:Math.round(sizes[k]*lhFactor),lines:titleLines(ctx,title,w,maxLines[k])};
 }
-function fit(ctx,text,w){if(ctx.measureText(text).width<=w)return text;while(text.length>1&&ctx.measureText(text+'…').width>w)text=text.slice(0,-1);return text+'…'}
+// Cache the exact previous fitting algorithm for repeated canvas frames. Bound memory and invalidate on font loads.
+const fittedTextCache=new Map();
+document.fonts?.addEventListener?.('loadingdone',()=>fittedTextCache.clear());
+function fit(ctx,text,w){
+ const cacheable=!document.fonts||document.fonts.status==='loaded';
+ const key=cacheable?JSON.stringify([ctx.font,ctx.fontKerning,ctx.letterSpacing,ctx.wordSpacing,w,text]):null;
+ if(cacheable&&fittedTextCache.has(key))return fittedTextCache.get(key);
+ let result=text;if(ctx.measureText(result).width>w){while(result.length>1&&ctx.measureText(result+'…').width>w)result=result.slice(0,-1);result+='…'}
+ if(cacheable){fittedTextCache.set(key,result);if(fittedTextCache.size>2048)fittedTextCache.delete(fittedTextCache.keys().next().value)}
+ return result;
+}
 function wrap(ctx,text,w){const words=text.split(' '),lines=[];let l='';for(const wd of words){const t=l?l+' '+wd:wd;if(ctx.measureText(t).width>w&&l){lines.push(l);l=wd}else l=t}lines.push(l);return lines}
 function rrect(ctx,x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else{r=Math.min(r,w/2,h/2);ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}}
 function eqBars(ctx,x,base,t,col,outline){
@@ -3434,25 +3443,19 @@ function drawRankedListClassic(ctx,t,ranked,o,per,intro,cfg,theme){
 function normaliseRenderStyle(value){
  return ['classic','underline','tinted','split','fading','typography','rank','mono','illuminated'].includes(value)?value:'classic';
 }
-const rankRenderColours=new Map(),rankReadableColours=new Map();
+const rankRenderColours=new Map();
 function renderColourParts(col){
  if(rankRenderColours.has(col))return rankRenderColours.get(col);
  const m=col.match(/hsl\(([-\d.]+)\s+([\d.]+)%\s+([\d.]+)%\)/);
  const h=m?((+m[1]%360+360)%360)/60:0,s=m?+m[2]/100:1,l=m?+m[3]/100:.5;
  const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs(h%2-1)),a=l-c/2;
  const rgb=([[c,x,0],[x,c,0],[0,c,x],[0,x,c],[x,0,c],[c,0,x]][Math.floor(h)]||[c,0,0]).map(v=>Math.round((v+a)*255));
- rankRenderColours.set(col,rgb);return rgb;
+ rankRenderColours.set(col,rgb);if(rankRenderColours.size>2048)rankRenderColours.delete(rankRenderColours.keys().next().value);return rgb;
 }
 function rankLuminance(rgb){return rgb.map(v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0)}
 function rankMix(rgb,base,amount){return rgb.map((v,i)=>Math.round(base[i]+(v-base[i])*amount))}
 function rankRGB(rgb){return 'rgb('+rgb.join(',')+')'}
 function rankInk(col){return rankLuminance(renderColourParts(col))>.179?'#000':'#fff'}
-function readableRankColour(col,light){
- const key=col+'|'+light;if(rankReadableColours.has(key))return rankReadableColours.get(key);
- const rgb=renderColourParts(col),base=light?[0,0,0]:[255,255,255],L=rankLuminance(light?[236,236,236]:[20,20,20]);
- let ink=rgb;for(let i=0;i<=12;i++){ink=rankMix(rgb,base,1-i/12);const k=rankLuminance(ink);if((Math.max(L,k)+.05)/(Math.min(L,k)+.05)>=4.5)break}
- const result=rankRGB(ink);rankReadableColours.set(key,result);return result;
-}
 function drawRankedList(ctx,t,ranked,o,per,intro,cfg,theme){
  const style=normaliseRenderStyle(o.renderStyle);
  if(style==='classic')return drawRankedListClassic(ctx,t,ranked,o,per,intro,cfg,theme);
@@ -3475,9 +3478,9 @@ function drawRankedList(ctx,t,ranked,o,per,intro,cfg,theme){
   const y=Math.round(top+i*rh),rowH=Math.round(top+(i+1)*rh)-y;if(rowH<=gap)continue;
   const h=rowH-gap,Y=y+gap/2;
   const p=clamp((t-(intro+(n-1-i)*stag))/dur,0,1),e=ease(p),it=ranked[i],rating=clamp(Number(it.rating)||0,0,o.maxScale||10),value=p>=1?rating:ratingRollValue(rating,p);
-  const ratio=clamp(value/(o.maxScale||10),0,1),col=ratingColor(value,o.maxScale),rgb=renderColourParts(col),scoreInk=readableRankColour(col,light),filled=barW*ratio;
+  const ratio=clamp(value/(o.maxScale||10),0,1),col=ratingColor(value,o.maxScale),rgb=(style==='tinted'||style==='fading')?renderColourParts(col):null,filled=barW*ratio;
   const selected=o.sel!==null&&it.i===o.sel;
-  let nameRight=scoreLeft-pad-iconW,textY=Y+h/2,rankInkColour=ink,scoreColour=ink,fadeInkStart=null;
+  let nameRight=scoreLeft-pad-iconW,textY=Y+h/2,rankInkColour=ink;
   rect(lx,Y,lw,h,surface);
   if(style==='underline'){
    const band=Math.max(1,Math.min(7,h*.13)),bandY=Y+h-pad*.45-band;
@@ -3506,20 +3509,18 @@ function drawRankedList(ctx,t,ranked,o,per,intro,cfg,theme){
 
    }
   }else if(style==='typography'){
-   rect(lx,Y+h-Math.min(1,h*.05),lw,Math.min(1,h*.05),rule);scoreColour=scoreInk;
+   rect(lx,Y+h-Math.min(1,h*.05),lw,Math.min(1,h*.05),rule);
   }else if(style==='rank'){
    if(p>0){rect(lx,Y,rankW,h,col);rankInkColour=rankInk(col)}
-   scoreColour=scoreInk;
   }else if(style==='mono'){
    if(p>0&&filled>0){rect(lx,Y,filled,h,neutral);const edge=Math.min(filled,Math.max(1,h*.11));rect(lx+filled-edge,Y,edge,h,col)}
-   scoreColour=scoreInk;
   }else if(style==='illuminated'){
-   if(p>0){rect(lx,Y,filled,h,neutral);rect(scoreLeft,Y,scoreW,h,col);scoreColour=rankInk(col)}
+   if(p>0){rect(lx,Y,filled,h,neutral);rect(scoreLeft,Y,scoreW,h,col)}
   }
   // Clip labels and scores to their respective row and column.
   ctx.save();ctx.beginPath();ctx.rect(lx,Y,lw,h);ctx.clip();
   const reveal=smooth((e-.035)/.6);
-  const labelText=(label,x,y,max)=>{if(style==='fading'){ctx.fillStyle='#fff';ctx.save();ctx.lineJoin='round';ctx.lineWidth=Math.max(2,fs*.15);ctx.strokeStyle='rgba(0,0,0,.8)';ctx.strokeText(label,x,y,max);ctx.restore();ctx.fillText(label,x,y,max);return}if(fadeInkStart===null){ctx.fillText(label,x,y,max);return}ctx.save();ctx.beginPath();ctx.rect(lx,Y,Math.max(0,fadeInkStart-lx),h);ctx.rect(lx+filled,Y,Math.max(0,lw-filled),h);ctx.clip();ctx.fillText(label,x,y,max);ctx.restore();ctx.save();ctx.beginPath();ctx.rect(fadeInkStart,Y,Math.max(0,lx+filled-fadeInkStart),h);ctx.clip();ctx.fillStyle=light?'#fff':'#000';ctx.fillText(label,x,y,max);ctx.restore()};
+  const labelText=(label,x,y,max)=>{if(style==='fading'){ctx.fillStyle='#fff';ctx.save();ctx.lineJoin='round';ctx.lineWidth=Math.max(2,fs*.15);ctx.strokeStyle='rgba(0,0,0,.8)';ctx.strokeText(label,x,y,max);ctx.restore();ctx.fillText(label,x,y,max);return}ctx.fillText(label,x,y,max);};
   if(p>0){
    ctx.globalAlpha*=reveal;
    ctx.font='600 '+fs+'px '+CFONT;ctx.fillStyle=rankInkColour;ctx.textAlign='center';labelText('#'+(i+1),lx+rankW/2,textY,Math.max(1,rankW-pad));
@@ -4394,7 +4395,7 @@ function updateCompareZoomButtons(x){
 function panCompareWall(x,px,py){
  const st=cmpExplorerState[x],v=$('#cmpWallView'+x),w=$('#cmpWall'+x);
  st.x=compareCameraBound(px,v.clientWidth,(st.layout?.width||0)*st.zoom);st.y=compareCameraBound(py,v.clientHeight,(st.layout?.height||0)*st.zoom);
- w.style.transform='translate('+Math.round(st.x)+'px,'+Math.round(st.y)+'px)';
+ const transform='translate('+Math.round(st.x)+'px,'+Math.round(st.y)+'px)';if(w.style.transform!==transform)w.style.transform=transform;
  // Size artwork at its actual zoomed dimensions, not a scaled raster layer.
  if(st.layout&&st.paintedZoom!==st.zoom){const layout=st.layout;w.style.width=Math.ceil(layout.width*st.zoom)+'px';w.style.height=Math.ceil(layout.height*st.zoom)+'px';for(let i=0;i<w.children.length;i++){const tile=w.children[i],p=layout.tiles[i];tile.style.left=Math.round(p.x*st.zoom)+'px';tile.style.top=Math.round(p.y*st.zoom)+'px';tile.style.width=tile.style.height=Math.max(1,Math.floor(st.tileSize*st.zoom))+'px'}st.paintedZoom=st.zoom;}
 }
@@ -4538,7 +4539,7 @@ function renderCompareInfo(x,s){
 }
 function renderCompare(cascadeEntrance=false){finishCompareCascade();const pair=selectedComparison();const renderKey=JSON.stringify([getSession()?.id||'guest',$('#cmpOrder').value,...pair.map(s=>s?[cmpKey(s),s.updatedAt,s.scaleMax,s.tracks?.map(t=>[t.name,t.rating]),s.artUrls?.[0]]:null)]);const selectionChanged=renderKey!==cmpRenderKey;if(selectionChanged){cmpRenderKey=renderKey;clearComparisonPreview()}for(let i=0;i<2;i++){const x=i?'B':'A',s=pair[i],art=$('#cmpArt'+x),info=$('#cmpInfo'+x);art.innerHTML=s?`${s.artUrls?.[0]?`<img alt="${esc(s.title)} cover">`:'<span>no cover</span>'}<span class="art-hint">change album</span>`:'<span>+ select album</span>';if(s?.artUrls?.length){const image=art.querySelector('img');if(image){image.decoding='async';setExplorerArtwork(image,s)}}renderCompareInfo(x,s);const other=pair[1-i];for(const opt of $('#cmp'+x).options)opt.disabled=!!other&&opt.value===cmpKey(other)}
  refreshCompareExplorers();
- const ready=pair.every(Boolean)&&cmpKey(pair[0])!==cmpKey(pair[1]);$('#compareDetails').classList.toggle('hide',!ready);$('#cmpStatus').textContent=compareItems.length<2?'Save at least two different albums to compare them.':ready?'':'Select two different saved albums.';if(!ready){queueRatingRolls($('#compareView'));return}
+ const ready=pair.every(Boolean)&&cmpKey(pair[0])!==cmpKey(pair[1]);$('#compareDetails').classList.toggle('hide',!ready);$('#cmpStatus').textContent=compareItems.length<2?'Save at least two different albums to compare them.':ready?'':'Select two different saved albums.';if(!ready){updateCollectionEstimates();queueRatingRolls($('#compareView'));return}
  const [a,b]=pair.map(cmpStats);const metrics=[['tracks rated','count',false],['highest score','high',true],['lowest score','low',true],['perfect scores','perfect',false]];
  const metricVal=(s,k,dec,side)=>`<b${dec?` class="cmp-score" style="color:${ratingColor(s[k],10)}"`:''}>${ratingNumber(s[k],dec?1:0,'compare-metric:'+side+':'+cmpKey(pair[side])+':'+k,dec?10:0)}</b>`;
  $('#cmpMetrics').innerHTML=metrics.map(([label,k,decimal])=>`<div class="cmp-metric">${metricVal(a,k,decimal,0)}<span>${label}</span>${metricVal(b,k,decimal,1)}</div>`).join('');
@@ -4550,7 +4551,17 @@ function renderCompare(cascadeEntrance=false){finishCompareCascade();const pair=
 for(const x of ['A','B']){$('#cmp'+x).onchange=()=>{closeCompareExplorer(x);renderCompare(true)};$('#cmpArt'+x).onclick=()=>openCompareExplorer(x)}$('#cmpOrder').onchange=()=>renderCompare();$('#cmpIncludeStats').onchange=()=>{clearComparisonPreview();updateCollectionEstimates()};
 for(const id of ['cmpAspect','cmpRes','cmpBg','cmpCustom'])$('#'+id).addEventListener('change',()=>{$('#cmpCustom').classList.toggle('hide',$('#cmpBg').value!=='custom');clearComparisonPreview()});
 
-function cmpCover(url){return new Promise(resolve=>{if(!url)return resolve(null);const img=new Image();img.crossOrigin='anonymous';const timeout=setTimeout(()=>resolve(null),3500);img.onload=()=>{clearTimeout(timeout);resolve(img)};img.onerror=()=>{clearTimeout(timeout);resolve(null)};img.src=url})}
+// Share in-flight cover requests between photo estimates and exports without retaining decoded images.
+const pendingComparisonCovers=new Map();
+function cmpCover(url){
+ if(!url)return Promise.resolve(null);
+ if(pendingComparisonCovers.has(url))return pendingComparisonCovers.get(url);
+ const pending=new Promise(resolve=>{const img=new Image();img.crossOrigin='anonymous';
+  const finish=result=>{clearTimeout(timeout);img.onload=img.onerror=null;resolve(result)};
+  const timeout=setTimeout(()=>finish(null),3500);img.onload=()=>finish(img);img.onerror=()=>finish(null);img.src=url;
+ }).finally(()=>{if(pendingComparisonCovers.get(url)===pending)pendingComparisonCovers.delete(url)});
+ pendingComparisonCovers.set(url,pending);return pending;
+}
 async function renderComparisonPhoto(sample=false){const pair=selectedComparison();if(!pair.every(Boolean)||cmpKey(pair[0])===cmpKey(pair[1]))return;if(!sample)clearComparisonPreview();const generation=cmpExportGeneration,order=$('#cmpOrder').value;const btn=$('#cmpExport'),status=$('#cmpExportStatus');if(!sample){btn.disabled=true;status.textContent='rendering comparison...'}try{
  const lists=pair.map(orderedComparison),n=Math.max(...lists.map(x=>x.length));if(n>450)throw Error('Too many tracks for one photo');const cv=document.createElement('canvas'),W=1600,margin=56,gap=48,col=(W-2*margin-gap)/2,cover=col,base=margin+70,statsY=base+cover+158,includeStats=$('#cmpIncludeStats').checked,trackY=statsY+(includeStats?4*54:0)+74,rowH=58,H=trackY+n*rowH+44;
  const aspect=$('#cmpAspect').value,res=$('#cmpRes').value,bgStyle=$('#cmpBg').value,custom=$('#cmpCustom').value;const full=collectionExportLayout(W,H,aspect,res),layout=sample?sampleExportLayout(full):full;cv.width=layout.width;cv.height=layout.height;const ctx=cv.getContext('2d');if(!ctx)throw Error('Canvas unavailable');const {zoom,dx,dy}=layout;
