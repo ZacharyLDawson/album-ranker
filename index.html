@@ -3372,17 +3372,20 @@ function drawRankedList(ctx,t,ranked,o,per,intro,cfg,theme){
  const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
  const rect=(x,y,w,h,color)=>{if(w>0&&h>0){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}};
  ctx.save();ctx.textAlign='left';ctx.textBaseline='middle';
+ // Calculate columns once: subpixel row rounding and the soundtrack icon cannot shift them.
+ const nominal=Math.max(2,Math.floor(rh)),gap=Math.min(4,Math.max(1,Math.round(nominal*.10))),bodyH=nominal-gap;
+ const fs=Math.max(1,Math.floor(Math.min(style==='underline'?bodyH*.48:bodyH*.53,36))),pad=Math.max(2,Math.min(12,Math.floor(bodyH*.22)));
+ const scoreFs=Math.max(1,Math.floor(Math.min(bodyH*(style==='typography'?.70:.59),42)));
+ ctx.font='600 '+fs+'px '+CFONT;const rankW=Math.max(fs*2.45,ctx.measureText('#'+n).width+pad*2);
+ ctx.font='600 '+scoreFs+'px '+CFONT;const scoreW=Math.max(scoreFs*3,ctx.measureText(Number(o.maxScale||10).toFixed(1)).width+pad*2);
+ const scoreX=lx+lw-pad,scoreLeft=lx+lw-scoreW,barW=Math.max(0,scoreLeft-lx),labelX=lx+rankW+pad;
+ const iconSize=Math.min(18,bodyH*.42),iconW=ranked.some(it=>o.sel!==null&&it.i===o.sel)?iconSize+pad:0;
  for(let i=0;i<n;i++){
-  const y=Math.round(top+i*rh),rowH=Math.round(top+(i+1)*rh)-y;if(rowH<=1)continue;
-  const gap=Math.min(4,Math.max(1,Math.round(rowH*.10))),h=rowH-gap,Y=y+gap/2;
-  const fs=Math.max(1,Math.floor(Math.min(style==='underline'?h*.48:h*.53,36))),pad=Math.max(2,Math.min(12,Math.floor(h*.22)));
-  const scoreFs=Math.max(1,Math.floor(Math.min(h*(style==='typography'?.70:.59),42)));
-  ctx.font='600 '+fs+'px '+CFONT;const rankW=Math.max(fs*2.45,ctx.measureText('#'+n).width+pad*2);
-  ctx.font='600 '+scoreFs+'px '+CFONT;const scoreW=Math.max(scoreFs*3,ctx.measureText(Number(o.maxScale||10).toFixed(1)).width+pad*2);
-  const scoreX=lx+lw-pad,scoreLeft=lx+lw-scoreW,barW=Math.max(0,scoreLeft-lx),labelX=lx+rankW+pad;
+  const y=Math.round(top+i*rh),rowH=Math.round(top+(i+1)*rh)-y;if(rowH<=gap)continue;
+  const h=rowH-gap,Y=y+gap/2;
   const p=clamp((t-(intro+(n-1-i)*stag))/dur,0,1),e=ease(p),it=ranked[i],rating=clamp(Number(it.rating)||0,0,o.maxScale||10),value=p>=1?rating:rating*e;
   const ratio=clamp(value/(o.maxScale||10),0,1),col=ratingColor(value,o.maxScale),rgb=renderColourParts(col),scoreInk=readableRankColour(col,light),filled=barW*ratio;
-  const selected=o.sel!==null&&it.i===o.sel,iconW=selected?Math.min(18,h*.42)+pad:0;
+  const selected=o.sel!==null&&it.i===o.sel;
   let nameRight=scoreLeft-pad-iconW,textY=Y+h/2,rankInkColour=ink,scoreColour=ink;
   rect(lx,Y,lw,h,surface);
   if(style==='underline'){
@@ -3436,7 +3439,7 @@ function drawRankedList(ctx,t,ranked,o,per,intro,cfg,theme){
    const room=Math.max(0,nameRight-labelX);
    if(room>fs){ctx.textAlign='left';ctx.fillStyle=ink;const label=fit(ctx,String(it.name||''),room);const slide=Math.min(pad*1.5,room*.1)*(1-e);ctx.save();ctx.beginPath();ctx.rect(labelX,Y,room,h);ctx.clip();ctx.fillText(label,labelX+slide,textY);ctx.restore()}
    ctx.font='600 '+scoreFs+'px '+CFONT;ctx.textAlign='right';ctx.fillStyle=scoreColour;ctx.fillText(value.toFixed(1),scoreX,textY,Math.max(1,scoreW-pad*2));
-   if(selected&&iconW>0){const sz=Math.min(18,h*.42),ix=scoreLeft-pad-sz,base=textY+sz*.45;for(let k=0;k<3;k++){const bh=sz*(.25+.75*Math.abs(Math.sin(t*6+k*1.7)));rect(ix+k*sz/3,base-bh,Math.max(1,sz*.19),bh,ink)}}
+   if(selected&&iconW>0){const sz=iconSize,ix=scoreLeft-pad-sz,base=textY+sz*.45;for(let k=0;k<3;k++){const bh=sz*(.25+.75*Math.abs(Math.sin(t*6+k*1.7)));rect(ix+k*sz/3,base-bh,Math.max(1,sz*.19),bh,ink)}}
   }else{
    ctx.font='600 '+fs+'px '+CFONT;ctx.fillStyle='#777';ctx.textAlign='center';ctx.fillText('#'+(i+1),lx+rankW/2,textY,Math.max(1,rankW-pad));
   }
