@@ -1,7 +1,7 @@
 # Album Ranker — coding agent instructions
 
 ## Project and release workflow
-- `main` is the stable GitHub Pages source; `development` is the persistent experimental workspace. Branch commits alone do not serve a live preview website. Use a local static server for browser previews; keep production OAuth configuration unchanged unless separately authorised.
+- `main` is the stable GitHub Pages source; `development` is the persistent experimental workspace. Cloudflare Pages automatically deploys `development` to https://album-ranker-experimental.pages.dev/. Use this site for experimental previews. Auth redirects recognise this exact origin, otherwise retain the stable GitHub Pages URL. The owner has added the experimental URL to Supabase's redirect allowlist. Both deployments use the same Supabase database; avoid destructive live tests.
 - Album Ranker is a small, responsive browser app for rating albums and exporting ranking media. Preserve its terminal-inspired identity and keep the user experience simple.
 - Repository: `ZacharyLDawson/album-ranker`. Production: `https://zacharyldawson.github.io/album-ranker/`. The production entry point is `index.html` on `main`.
 - **Development branch first.** The owner has authorised direct commits to `development`. Fetch its current `index.html` before each implementation, make targeted edits, validate, and commit to that same file on `development`. Keep experimental branding on development. Do not publish, merge, or push changes to `main` without explicit owner approval. No separate HTML download is necessary unless requested.
