@@ -1488,7 +1488,6 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
   <div id="compareView" class="hide">
     <section class="section">
       <h1>compare albums</h1><p class="muted page-intro">Select two saved albums and compare.</p>
-      <div id="cmpDemoControls" class="row hide" style="margin-bottom:var(--space-4);align-items:center"><button type="button" class="btn-file sec" id="cmpDemoToggle" aria-pressed="false">load 160 test albums</button><span class="fs-12 muted" id="cmpDemoNote" role="status"></span></div>
       <div class="compare-grid" id="compareCards">
         <div class="compare-card"><div class="cmp-stage" id="cmpStageA"><button class="compare-art" id="cmpArtA" type="button" aria-label="Explore collection for first album" aria-expanded="false" aria-controls="cmpExplorerA"><span>+ select album</span></button><div class="cmp-explorer hide" id="cmpExplorerA" role="group" aria-label="first album collection"><div class="cmp-explorer-tools"><select id="cmpWallSortA" aria-label="Sort album collection"><option value="date">date rated</option><option value="az">A–Z</option><option value="high">highest score</option><option value="low">lowest score</option></select><button class="sec cmp-explorer-close" id="cmpWallCloseA" type="button" aria-label="Close explorer">×</button></div><div class="cmp-wall-view" id="cmpWallViewA" tabindex="0" aria-label="Pan by dragging, middle-click autoscroll or arrow keys; zoom with wheel or pinch"><div class="cmp-wall" id="cmpWallA"></div><div class="cmp-wall-empty hide" id="cmpWallEmptyA">no saved albums</div></div><div class="cmp-explorer-foot"><span>drag to explore</span><div class="cmp-wall-zoom" role="group" aria-label="Album explorer zoom"><button class="sec cmp-zoom-btn" id="cmpZoomOutA" type="button" aria-label="Zoom out" title="Zoom out">−</button><button class="sec cmp-zoom-btn" id="cmpZoomInA" type="button" aria-label="Zoom in" title="Zoom in">+</button></div></div></div></div><label class="fs-12 muted" for="cmpA">album 01</label><select id="cmpA" aria-label="First album"><option value="">select album</option></select><div id="cmpInfoA"></div></div>
         <div class="compare-card"><div class="cmp-stage" id="cmpStageB"><button class="compare-art" id="cmpArtB" type="button" aria-label="Explore collection for second album" aria-expanded="false" aria-controls="cmpExplorerB"><span>+ select album</span></button><div class="cmp-explorer hide" id="cmpExplorerB" role="group" aria-label="second album collection"><div class="cmp-explorer-tools"><select id="cmpWallSortB" aria-label="Sort album collection"><option value="date">date rated</option><option value="az">A–Z</option><option value="high">highest score</option><option value="low">lowest score</option></select><button class="sec cmp-explorer-close" id="cmpWallCloseB" type="button" aria-label="Close explorer">×</button></div><div class="cmp-wall-view" id="cmpWallViewB" tabindex="0" aria-label="Pan by dragging, middle-click autoscroll or arrow keys; zoom with wheel or pinch"><div class="cmp-wall" id="cmpWallB"></div><div class="cmp-wall-empty hide" id="cmpWallEmptyB">no saved albums</div></div><div class="cmp-explorer-foot"><span>drag to explore</span><div class="cmp-wall-zoom" role="group" aria-label="Album explorer zoom"><button class="sec cmp-zoom-btn" id="cmpZoomOutB" type="button" aria-label="Zoom out" title="Zoom out">−</button><button class="sec cmp-zoom-btn" id="cmpZoomInB" type="button" aria-label="Zoom in" title="Zoom in">+</button></div></div></div></div><label class="fs-12 muted" for="cmpB">album 02</label><select id="cmpB" aria-label="Second album"><option value="">select album</option></select><div id="cmpInfoB"></div></div>
@@ -4246,7 +4245,7 @@ async function renderAccountView(opts={}){
 function handleSessionChange(session){
   const before=getSession()?.id;cloudSession=session;const after=getSession()?.id;
   if(before===after)return;
-  clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;cachedAccountList=[];compareItems=[];compareRealItems=[];compareDemoEnabled=false;updateCompareDemoControl();++compareLoadId;closeAllCompareExplorers();discCatalogueCache.clear();discCataloguePending.clear();resetDiscography();renderCollection([]);
+  clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;cachedAccountList=[];compareItems=[];++compareLoadId;closeAllCompareExplorers();discCatalogueCache.clear();discCataloguePending.clear();resetDiscography();renderCollection([]);
   if(activeDraftOwner&&activeDraftOwner!=='guest'&&activeDraftOwner!==after){++loadId;tracks=[];album={title:'',artist:'',year:'',artUrls:[],img:null};selected=null;draftDirty=false;activeDraftOwner=null;hasExported=false;player.stopAll();stopAudition();$('#album').classList.add('hide')}
   else if(activeDraftOwner==='guest'&&after&&tracks.length){activeDraftOwner=after;if(draftDirty&&!readStorage(draftKey(),null))keepDraft()}
   syncWorkflowNav();$('#savedList').innerHTML='';$('#cmpA').innerHTML='<option value="">select album</option>';$('#cmpB').innerHTML='<option value="">select album</option>';renderCompare();
@@ -4310,45 +4309,16 @@ $('#savedList').addEventListener('click',async e=>{
 
 /* ---------- Two-album comparison (saved rankings only) ---------- */
 let compareItems=[],compareLoadId=0,cmpPreview=null,cmpExportGeneration=0,cmpRenderKey="";
-let compareRealItems=[],compareDemoEnabled=false,compareDemoCache=null;
-const compareDemoAvailable=location.origin==='https://album-ranker-experimental.pages.dev';
-function makeCompareDemoAlbums(){
- const palettes=[['#22435c','#e5ac74','#c4d5db'],['#963744','#e8b4b4','#341c39'],['#252c33','#d7d2bc','#756e51'],['#b3a354','#353d22','#ede0ab'],['#45406b','#bba8d2','#c17d67'],['#2e675d','#b1dbbf','#143b46'],['#9c573c','#ffd4a0','#4c2832'],['#747b8a','#e1d6cf','#353742'],['#bcb9ab','#7f2539','#c8a46f'],['#344876','#7eafca','#e4dfd4']];
- const first=['Midnight','Quiet','Northern','Golden','Paper','Silver','Soft','Lost','Electric','After'];
- const second=['Horizon','Signals','Garden','Motion','Echoes','Light','Room','Tide','City','Dreams','Sky','River','Waves','Arcade','Bloom','Dawn'];
- return Array.from({length:160},(_,i)=>{
-  const [bg,accent,shade]=palettes[(i*7+Math.floor(i/10))%palettes.length],k=i%6;
-  const shapes=[
-   '<circle cx="160" cy="160" r="112" fill="'+accent+'"/><circle cx="160" cy="160" r="62" fill="'+shade+'"/><circle cx="160" cy="160" r="28" fill="'+bg+'"/>',
-   '<path d="M0 260L240 0H320V100L100 320H0Z" fill="'+accent+'"/><rect x="65" y="75" width="190" height="170" fill="none" stroke="'+shade+'" stroke-width="14" transform="rotate(18 160 160)"/>',
-   Array.from({length:8},(_,j)=>'<rect x="'+(j*48-32)+'" y="-65" width="21" height="450" transform="rotate(32 160 160)" fill="'+accent+'"/>').join('')+'<circle cx="160" cy="160" r="69" fill="'+shade+'"/>',
-   '<rect x="60" y="60" width="200" height="200" fill="'+accent+'" transform="rotate(45 160 160)"/><rect x="111" y="111" width="98" height="98" fill="'+shade+'" transform="rotate(45 160 160)"/>',
-   '<defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="'+accent+'"/><stop offset="1" stop-color="'+shade+'"/></linearGradient></defs><rect width="320" height="320" fill="url(#g)"/><rect x="97" y="50" width="126" height="220" fill="none" stroke="'+bg+'" stroke-width="8" transform="rotate(24 160 160)"/>',
-   Array.from({length:6},(_,j)=>'<circle cx="45" cy="275" r="'+(30+j*45)+'" fill="none" stroke="'+accent+'" stroke-width="11"/>').join('')+'<path d="M160 45L255 210H65Z" fill="'+shade+'"/>'
-  ][k];
-  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320"><rect width="320" height="320" fill="'+bg+'"/>'+shapes+'</svg>';
-  return {title:first[i%10]+' '+second[Math.floor(i/10)],artist:'Test collection',year:String(1990+i%37),updatedAt:Date.UTC(2026,0,1)+i*86400000,scaleMax:10,artUrls:['data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)],tracks:Array.from({length:7+i%12},(_,j)=>({name:'Sample track '+String(j+1).padStart(2,'0'),rating:Math.round((3+((i*29+j*17)%71)/10)*10)/10})),demo:true};
- });
-}
-function updateCompareDemoControl(){
- $('#cmpDemoControls').classList.toggle('hide',!compareDemoAvailable);
- const btn=$('#cmpDemoToggle');btn.textContent=compareDemoEnabled?'remove test albums':'load 160 test albums';btn.setAttribute('aria-pressed',String(compareDemoEnabled));
- $('#cmpDemoNote').textContent=compareDemoEnabled?'160 sample albums · temporary, not saved to account':'';
-}
 function populateCompareOptions(){
- const demo=compareDemoAvailable&&compareDemoEnabled?(compareDemoCache||(compareDemoCache=makeCompareDemoAlbums())):[];
- const keys=new Set(compareRealItems.map(cmpKey));compareItems=[...compareRealItems,...demo.filter(x=>!keys.has(cmpKey(x)))];
  const opts='<option value="">select album</option>'+compareItems.slice().sort((a,b)=>String(a.title).localeCompare(String(b.title))).map(s=>`<option value="${esc(cmpKey(s))}">${s.favorite?'★ ':''}${esc(s.title)} — ${esc(s.artist||'unknown artist')}</option>`).join('');
  for(const x of ['A','B']){const el=$('#cmp'+x),old=el.value;el.innerHTML=opts;el.value=compareItems.some(s=>cmpKey(s)===old)?old:''}
  renderCompare();
 }
-$('#cmpDemoToggle').onclick=()=>{if(!compareDemoAvailable)return;closeAllCompareExplorers();compareDemoEnabled=!compareDemoEnabled;updateCompareDemoControl();populateCompareOptions()};
-updateCompareDemoControl();
 function cmpKey(s){return makeAlbumKey(s.title,s.artist)}
 function cmpTracks(s){return (s.tracks||[]).map((t,i)=>({name:t.name||'untitled',index:i,score:Math.max(0,Math.min(10,(Number(t.rating)||0)/(s.scaleMax===5?5:10)*10))}))}
 function cmpStats(s){const ts=cmpTracks(s),scores=ts.map(t=>t.score);return{count:scores.length,avg:scores.reduce((a,b)=>a+b,0)/(scores.length||1),high:scores.length?Math.max(...scores):0,low:scores.length?Math.min(...scores):0,perfect:scores.filter(x=>x>=10).length}}
 function selectedComparison(){return ['A','B'].map(x=>compareItems.find(s=>cmpKey(s)===$('#cmp'+x).value))}
-async function refreshCompare(){const n=++compareLoadId,uid=getSession()?.id;$('#cmpStatus').textContent='loading saved rankings...';const list=await syncAccountRankings();if(n!==compareLoadId||getSession()?.id!==uid)return;compareRealItems=list.filter(x=>x.tracks?.length);populateCompareOptions()}
+async function refreshCompare(){const n=++compareLoadId,uid=getSession()?.id;$('#cmpStatus').textContent='loading saved rankings...';const list=await syncAccountRankings();if(n!==compareLoadId||getSession()?.id!==uid)return;compareItems=list.filter(x=>x.tracks?.length);populateCompareOptions()}
 let compareCascadeObserver=null,compareCascadeTimer=null;
 function finishCompareCascade(){
  if(compareCascadeObserver){compareCascadeObserver.disconnect();compareCascadeObserver=null}
