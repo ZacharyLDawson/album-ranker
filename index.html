@@ -80,7 +80,7 @@ body{
 @keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
 .navlinks{
   display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-  font-size:12px;color:var(--text-dim);
+  font-size:12px;color:var(--text-muted);
 }
 .navlinks a{
   color:var(--text-muted);text-decoration:none;
@@ -159,7 +159,7 @@ body{
 h1{font-size:40px;font-weight:600;line-height:1.2;margin:0 0 8px;letter-spacing:-.02em}
 h2{font-size:20px;font-weight:600;line-height:1.2;margin:0 0 16px}
 .muted{color:var(--text-muted)}
-.dim{color:var(--text-dim)}
+.dim{color:var(--text-muted)}
 .fs-12{font-size:12px}
 
 .man-block{
@@ -178,7 +178,7 @@ input[type=text],input[type=email],input[type=password],input[type=number],selec
   padding:8px 12px;
   font-family:var(--mono);font-size:14px;font-weight:400;line-height:1.5;
 }
-input[type=text]::placeholder,input[type=email]::placeholder,input[type=password]::placeholder,textarea::placeholder{color:var(--text-dim)}
+input[type=text]::placeholder,input[type=email]::placeholder,input[type=password]::placeholder,textarea::placeholder{color:var(--text-muted)}
 input[type=text]:focus,input[type=email]:focus,input[type=password]:focus,input[type=number]:focus,select:focus,textarea:focus{
   outline:none;border-color:var(--accent);
 }
@@ -279,7 +279,7 @@ button.res:hover::before,button.res:focus-visible::before{transform:translateY(0
   display:flex;flex-direction:column;gap:2px;width:100%;
 }
 .res-info b{display:block;font-size:12px;font-weight:600;line-height:1.25;color:#fff}
-.res-info .res-sub{display:block;font-size:12px;line-height:1.25;color:#b0b0b0}
+.res-info .res-sub{display:block;font-size:12px;line-height:1.25;color:var(--text-muted)}
 
 .more-wrap{margin:0 0 24px}
 button.more-btn{
@@ -410,7 +410,7 @@ details#manual[open] summary::after{content:"[-]"}
 .sleeve img{width:100%;height:100%;object-fit:cover;display:block}
 .sleeve-empty{
   width:100%;height:100%;display:flex;align-items:center;justify-content:center;
-  font-size:36px;color:var(--text-dim);
+  font-size:36px;color:var(--text-muted);
 }
 
 /* Non-clickable Vinyl Wrap (borderless center label) */
@@ -536,7 +536,7 @@ details#manual[open] summary::after{content:"[-]"}
   display:grid;grid-template-columns:28px 1fr 36px 36px clamp(210px,38vw,320px) 48px;
   gap:8px;padding:8px 0;
   border-top:1px solid var(--border);border-bottom:1px solid var(--border);
-  font-size:12px;color:var(--text-dim);
+  font-size:12px;color:var(--text-muted);
 }
 #tracks{display:flex;flex-direction:column}
 .track{
@@ -553,7 +553,7 @@ details#manual[open] summary::after{content:"[-]"}
   animation:uiFadeSlideUp .32s cubic-bezier(.22,1,.36,1) var(--row-delay,0ms) forwards;
 }
 .track.sel{background:var(--surface);border-left:2px solid var(--text);padding-left:8px}
-.track .n{color:var(--text-dim);text-align:right;font-size:12px}
+.track .n{color:var(--text-muted);text-align:right;font-size:12px}
 .track-title{font-size:14px;line-height:1.35;min-width:0;word-break:break-word}
 .track button{
   padding:4px 0;width:36px;height:30px;font-size:12px;
@@ -691,7 +691,7 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
 .google-btn svg{width:16px;height:16px;display:block;flex-shrink:0}
 .auth-divider{
   display:flex;align-items:center;gap:12px;
-  font-size:12px;color:var(--text-dim);
+  font-size:12px;color:var(--text-muted);
 }
 .auth-divider::before,.auth-divider::after{content:"";flex:1;height:1px;background:var(--border)}
 
@@ -741,7 +741,7 @@ video,canvas.out-cv,#photoPreview,#cmpPhotoPreview{
 :root[data-theme="light"] button.res::before{background:#111}
 :root[data-theme="light"] .res-info{color:#111;mix-blend-mode:normal}
 :root[data-theme="light"] .res-info b{color:#111}
-:root[data-theme="light"] .res-info .res-sub{color:#595959}
+:root[data-theme="light"] .res-info .res-sub{color:var(--text-muted)}
 :root[data-theme="light"] button.res:hover .res-info b,:root[data-theme="light"] button.res:focus-visible .res-info b{color:#fff}
 :root[data-theme="light"] button.res:hover .res-info .res-sub,:root[data-theme="light"] button.res:focus-visible .res-info .res-sub{color:#bbb}
 :root[data-theme="light"] .saved-track-row{border-color:var(--border)}
@@ -1034,6 +1034,19 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
 @media(max-width:560px){.cmp-explorer-tools{gap:4px;padding:3px}.cmp-explorer-tools select{padding:2px;font-size:10px;min-height:24px}.cmp-explorer-tools button.cmp-explorer-close{width:24px;height:24px;min-height:24px}.cmp-explorer-foot{padding:4px;font-size:9px}}
 @media(prefers-reduced-motion:reduce){.cmp-explorer{animation:none}}
 :root[data-motion="reduce"] .cmp-explorer{animation:none}
+
+/* Actionable notification shares the save toast's surface, typography and motion. */
+#soundtrackWarning{position:fixed;inset:auto 0 24px;margin:0 auto;width:min(420px,calc(100% - 32px));max-width:none;padding:0;overflow:hidden;background:var(--bg-alt);color:var(--text);border:1px solid var(--text-dim);box-shadow:0 4px 18px #0005;font:13px/1.5 var(--mono)}
+#soundtrackWarning::backdrop{background:transparent}
+#soundtrackWarning .warning-content{display:flex;align-items:flex-start;gap:12px;padding:12px 17px 8px}
+#soundtrackWarning .warning-icon{width:19px;height:19px;flex:none;color:var(--star);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;margin-top:2px}
+#soundtrackWarning .warning-copy{flex:1;min-width:0}
+#soundtrackWarning .warning-title{font-weight:600}
+#soundtrackWarning .warning-copy p{margin:3px 0 0;color:var(--text-muted);font-size:12px}
+#soundtrackWarning .warning-close{flex:none;display:grid;place-items:center;width:24px;height:24px;padding:0;color:var(--text-muted);background:transparent;border:1px solid transparent;font-size:17px;line-height:1}
+#soundtrackWarning .warning-close:hover{color:var(--text);border-color:var(--border)}
+#soundtrackWarning .warning-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:4px 17px 12px}
+@media(max-width:440px){#soundtrackWarning .warning-content{padding:12px 12px 8px}#soundtrackWarning .warning-actions{padding:4px 12px 12px}}
 </style>
 </head>
 <body>
@@ -1226,7 +1239,7 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
           <div class="row">
             <select id="asrc" aria-label="Soundtrack source" style="flex:1;min-width:200px">
               <option value="none">no music</option>
-              <option value="preview">preview of ♫ track (loops)</option>
+              <option value="preview">preview of ♫ track</option>
               <option value="file">local audio file</option>
             </select>
             <div id="afileWrap" class="file-row hide">
@@ -1248,7 +1261,7 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
               </div>
             </div>
             <canvas id="audioWave" width="700" height="72"></canvas>
-            <span class="fs-12 dim">drag edges to set start &amp; end · drag fade boxes or lines to adjust fades · click or drag the playhead to seek</span>
+            <span class="fs-12 muted">drag edges to set start &amp; end · drag fade boxes or lines to adjust fades · click or drag the playhead to seek</span>
           </div>
 
           <div class="fade-opts" id="fadeOpts">
@@ -1323,7 +1336,7 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
         <div class="export-actions"><a id="dl" class="hide">download</a>
         <div id="shareRow" class="hide">
           <button id="shareBtn" type="button">copy share link</button>
-          <span id="shareMsg" role="status" style="font-size:12px;color:var(--text-dim);word-break:break-all"></span>
+          <span id="shareMsg" role="status" style="font-size:12px;color:var(--text-muted);word-break:break-all"></span>
         </div></div>
 
         <div id="savePromptBanner" class="save-prompt hide" role="region" aria-label="Save your rankings">
@@ -1509,6 +1522,14 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
   <h2 class="confirm-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg><span id="confirmTitle"></span></h2>
   <div id="confirmAlbum" class="confirm-album hide"><div class="confirm-cover"><img id="confirmArt" class="hide" alt=""><span id="confirmArtFallback" aria-hidden="true">♪</span></div><div class="confirm-meta"><div class="confirm-title" id="confirmAlbumTitle"></div><div class="confirm-detail" id="confirmDetail"></div><div class="confirm-score" id="confirmScore"></div></div></div>
   <div class="confirm-actions"><button type="button" id="confirmCancel" class="sec" autofocus>cancel</button><button type="button" id="confirmAccept" class="confirm-danger">delete</button></div>
+</dialog>
+<dialog id="soundtrackWarning" aria-labelledby="soundtrackWarningTitle" aria-describedby="soundtrackWarningMessage">
+  <div class="warning-content">
+    <svg class="warning-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.7 2.4 17.5A2 2 0 0 0 4.1 21h15.8a2 2 0 0 0 1.7-3.5L13.7 3.7a2 2 0 0 0-3.4 0Z"/><path d="M12 9v5m0 3h.01"/></svg>
+    <div class="warning-copy"><div class="warning-title" id="soundtrackWarningTitle">no soundtrack selected</div><p id="soundtrackWarningMessage">your video will have no audio.</p></div>
+    <button type="button" class="warning-close" id="soundtrackWarningClose" aria-label="Cancel export">×</button>
+  </div>
+  <div class="warning-actions"><button class="btn-file sec" id="soundtrackExportAnyway" type="button">export anyway</button><button class="btn-file" id="soundtrackChooseTrack" type="button">select soundtrack</button></div>
 </dialog>
 <script>
 const DEFAULT_SUPABASE_URL='https://bdthokuoueyjekhkcgii.supabase.co', DEFAULT_SUPABASE_KEY='sb_publishable_lZLlBUt2jmMsqiQnFiRwlQ_iSkeVuGT';
@@ -2833,7 +2854,7 @@ async function ensurePreviewScrubber(){
     if(tok!==previewLoadToken||$('#asrc').value!=='preview'||tracks[selected]?.preview!==url)return;
     activateScrubber(buf,key,true);
   }catch(e){
-    if(tok===previewLoadToken&&$('#asrc').value==='preview'){scrubberBuf=null;scrubberKey='';$('#scrubberBox').classList.add('hide');$('#ainfo').textContent=`looping preview of "${tracks[selected].name}" (waveform unavailable for this host).`}
+    if(tok===previewLoadToken&&$('#asrc').value==='preview'){scrubberBuf=null;scrubberKey='';$('#scrubberBox').classList.add('hide');$('#ainfo').textContent=`preview of "${tracks[selected].name}" (waveform unavailable for this host).`}
   }
 }
 $('#afile').onchange=async e=>{
@@ -3114,7 +3135,7 @@ function syncAudioUI(){
   const fadeNote=($('#fadeInOn').checked||$('#fadeOutOn').checked)?'with audio fades':'without fades';
   if(v==='none'){stopAudition();scrubberBuf=null;scrubberKey='';$('#scrubberBox').classList.add('hide');$('#ainfo').textContent='silent output.'}
   else if(v==='preview'){
-    $('#ainfo').textContent=selected===null?'select a ♫ track above first.':`looping preview of "${tracks[selected].name}" ${fadeNote}.`;
+    $('#ainfo').textContent=!hasPreviewSoundtrack()?'select a ♫ track with a preview above first.':`preview of "${tracks[selected].name}" ${fadeNote}.`;
     if(selected!==null&&tracks[selected]?.preview)ensurePreviewScrubber();else{stopAudition();scrubberBuf=null;scrubberKey='';$('#scrubberBox').classList.add('hide')}
   }else{
     $('#ainfo').textContent=`select audio file; scrub start & end ${fadeNote}.`;
@@ -3728,15 +3749,42 @@ $('#goPhoto').onclick=async()=>{
   finally{setExportBusy(false)}
 };
 
-$('#go').onclick=async()=>{
+function hasPreviewSoundtrack(){return selected!==null&&!!tracks[selected]?.preview}
+function needsSoundtrackWarning(source,hasPreview){return source==='preview'&&!hasPreview}
+let soundtrackWarningClosing=false;
+function showSoundtrackWarning(){
+  const d=$('#soundtrackWarning');if(d.open||soundtrackWarningClosing)return;
+  d.showModal();
+  $('#soundtrackChooseTrack').focus({preventScroll:true});
+  if(!motionReduced()&&d.animate)d.animate([{opacity:0,transform:'translateY(24px)'},{opacity:1,transform:'translateY(0)'}],{duration:120,easing:'cubic-bezier(.15,.8,.2,1)'});
+}
+async function dismissSoundtrackWarning(action){
+  const d=$('#soundtrackWarning');if(!d.open||soundtrackWarningClosing)return;
+  soundtrackWarningClosing=true;
+  if(d.getAnimations)d.getAnimations().forEach(a=>a.cancel());
+  if(!motionReduced()&&d.animate)await d.animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(24px)'}],{duration:120,easing:'ease-in',fill:'forwards'}).finished.catch(()=>{});
+  d.close();if(d.getAnimations)d.getAnimations().forEach(a=>a.cancel());soundtrackWarningClosing=false;
+  if(action==='silent')startRankingVideo(true);
+  else if(action==='choose'){const first=tracks.findIndex(t=>t.preview),target=first>=0?document.querySelector('#tracks .track[data-i="'+first+'"]'):null;cancelAlbumAutoScroll();lockActiveNav(target?'#album':'#sec-audio');window.scrollTo({top:sectionScrollTop(target||$('#sec-audio')),behavior:motionReduced()?'instant':'smooth'});if(target)target.querySelector('.pick')?.focus({preventScroll:true});else $('#asrc').focus({preventScroll:true});}
+  else $('#go').focus({preventScroll:true});
+}
+$('#soundtrackWarningClose').onclick=()=>dismissSoundtrackWarning('cancel');
+$('#soundtrackExportAnyway').onclick=()=>dismissSoundtrackWarning('silent');
+$('#soundtrackChooseTrack').onclick=()=>dismissSoundtrackWarning('choose');
+$('#soundtrackWarning').addEventListener('cancel',e=>{e.preventDefault();dismissSoundtrackWarning('cancel')});
+$('#go').onclick=()=>startRankingVideo();
+async function startRankingVideo(forceSilent=false){
   if(!tracks.length){$('#vs').textContent='load an album first.';return}
+  if($('#go').disabled)return;
+  if(!forceSilent&&needsSoundtrackWarning($('#asrc').value,hasPreviewSoundtrack())){showSoundtrackWarning();return}
   if(player.playing){player.pause();updatePlayButtons();setArmAngle(ARM_PARK);setVinylSpinning(false,tracks[lastPreviewIdx]?.name,lastPreviewIdx!==null)}
   stopAudition();setExportBusy(true);$('#vs').textContent='preparing...';
   if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,400))]);
   const ranked=tracks.map((t,i)=>({...t,i})).sort((a,b)=>b.rating-a.rating||a.i-b.i);
   const requested=Math.max(8,Math.min(180,+$('#duration').value||20));$('#duration').value=requested;
   const total=requested,intro=total<INTRO+OUTRO+2?Math.min(INTRO,total*.22):INTRO,outro=total<INTRO+OUTRO+2?Math.min(OUTRO,total*.32):OUTRO;
-  const per=Math.max(.02,(total-intro-outro)/Math.max(1,ranked.length)),cfg=buildRenderConfig(false),src=$('#asrc').value;
+  const per=Math.max(.02,(total-intro-outro)/Math.max(1,ranked.length)),cfg=buildRenderConfig(false),src=forceSilent?'none':$('#asrc').value;
+  if(forceSilent){cfg.o.np='';cfg.o.sel=null}
   const fadeIn=$('#fadeInOn').checked?Math.max(0,+$('#fadeIn').value||0):0,fadeOut=$('#fadeOutOn').checked?Math.max(0,+$('#fadeOut').value||0):0;
   let actx=null,A=null;
   try{if(src!=='none'){actx=new(window.AudioContext||window.webkitAudioContext)();await actx.resume();A=await getAudioBuffer(actx)}}
