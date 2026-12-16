@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>album-ranker — rate tracks &amp; export album ranking videos or photos</title>
+<title>album-ranker experimental — rate tracks &amp; export album ranking videos or photos</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Search any album, rate every track from 0 to 10 with interactive vinyl previews, attach a soundtrack, and export 16:9, 9:16, or 1:1 ranking videos and photos.">
 <meta property="og:title" content="album-ranker">
@@ -423,10 +423,9 @@ details#manual[open] summary::after{content:"[-]"}
 .vinyl-disc{
   width:204px;height:204px;border-radius:50%;position:relative;
   background:
-    radial-gradient(circle at 50% 50%, rgba(255,255,255,.06) 0 22%, transparent 22.5%),
-    radial-gradient(circle at 34% 30%, rgba(255,255,255,.06) 0 8%, transparent 9%),
-    radial-gradient(circle at 50% 50%, #111 0 29%, #090909 29.5% 78%, #050505 78.5% 100%);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.04), inset 0 0 20px rgba(255,255,255,.025), inset 0 0 58px rgba(0,0,0,.78);
+    radial-gradient(circle at 34% 30%, rgba(255,255,255,.045) 0 6%, transparent 7%),
+    radial-gradient(circle at 50% 50%, #0f0f0f 0 31%, #090909 31.5% 79%, #050505 79.5% 100%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.04), inset 0 0 14px rgba(255,255,255,.02), inset 0 0 58px rgba(0,0,0,.82);
   border:0;
   display:flex;align-items:center;justify-content:center;
   overflow:hidden;
@@ -437,17 +436,20 @@ details#manual[open] summary::after{content:"[-]"}
 .vinyl-disc.spinning{animation-play-state:running}
 .vinyl-disc::before{
   content:"";position:absolute;inset:0;border-radius:50%;
-  background:conic-gradient(from 16deg,transparent 0deg 28deg,rgba(255,255,255,.14) 42deg 58deg,transparent 74deg 196deg,rgba(255,255,255,.08) 214deg 230deg,transparent 246deg 360deg);
+  background:
+    radial-gradient(ellipse at 68% 26%, rgba(255,255,255,.08) 0 10%, rgba(255,255,255,0) 28%),
+    radial-gradient(ellipse at 34% 74%, rgba(255,255,255,.035) 0 8%, rgba(255,255,255,0) 24%);
+  opacity:.9;
   pointer-events:none;
 }
 .vinyl-disc::after{
   content:"";position:absolute;inset:7px;border-radius:50%;
   background:repeating-radial-gradient(circle at center,
-    rgba(255,255,255,.11) 0 1px,
-    rgba(255,255,255,0) 1.2px 8px,
-    rgba(255,255,255,.035) 8px 8.9px,
-    rgba(255,255,255,0) 9px 16px);
-  opacity:.48;pointer-events:none;
+    rgba(255,255,255,.09) 0 1px,
+    rgba(255,255,255,0) 1.15px 8px,
+    rgba(255,255,255,.025) 8px 8.8px,
+    rgba(255,255,255,0) 8.95px 16px);
+  opacity:.42;pointer-events:none;
 }
 .vinyl-label{
   width:72px;height:72px;border-radius:50%;
@@ -1034,7 +1036,7 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
 
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="cli-logo" href="#sec-search" data-nav="ranker"><span>album-ranker</span><span class="cursor" aria-hidden="true"></span></a>
+    <a class="cli-logo" href="#sec-search" data-nav="ranker"><span>album-ranker [exp]</span><span class="cursor" aria-hidden="true"></span></a>
     <button type="button" class="menu-btn" id="menuToggleBtn" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="primaryNav">
       <span class="menu-bars" aria-hidden="true"><span></span><span></span><span></span></span>
     </button>
@@ -1573,12 +1575,18 @@ function cancelAlbumAutoScroll(){if(albumScrollRaf){cancelAnimationFrame(albumSc
 window.addEventListener('wheel',cancelAlbumAutoScroll,{passive:true});
 window.addEventListener('touchstart',cancelAlbumAutoScroll,{passive:true});
 window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key))cancelAlbumAutoScroll()});
+// Keep workflow sections clear of the sticky header and use the shared spacing scale.
+function sectionScrollTop(section){
+  const headerH=document.querySelector('.topbar')?.offsetHeight||0;
+  const clearance=24;
+  return Math.max(0,Math.min(document.documentElement.scrollHeight-window.innerHeight,section.getBoundingClientRect().top+window.scrollY-headerH-clearance));
+}
 function scrollToLoadedAlbum(my){
   cancelAlbumAutoScroll();
   const duration=motionReduced()?0:ALBUM_TRANSITION_MS;
   // Reserve the preview-render quiet window before the first animation frame.
   if(duration)navRevealUntil=Math.max(navRevealUntil,performance.now()+duration+80);
-  const target=()=>Math.max(0,Math.min(document.documentElement.scrollHeight-window.innerHeight,$('#album').getBoundingClientRect().top+window.scrollY-(document.querySelector('.topbar')?.offsetHeight||0)));
+  const target=()=>sectionScrollTop($('#album'));
   if(!duration){syncWorkflowNav();window.scrollTo({top:target(),behavior:'instant'});return}
   albumScrollRaf=requestAnimationFrame(start=>{
     albumScrollRaf=0;if(my!==loadId||currentView!=='ranker'){syncWorkflowNav();return}
@@ -1712,9 +1720,7 @@ document.querySelectorAll('.navlinks a[data-nav]').forEach(link=>{
         const sec=$(href);
         if(sec){
           lockActiveNav(href);
-          const headerH=document.querySelector('.topbar')?.offsetHeight||0;
-          const top=sec.getBoundingClientRect().top+window.scrollY-headerH;
-          window.scrollTo({top:Math.max(0,top),behavior:'smooth'});
+          window.scrollTo({top:sectionScrollTop(sec),behavior:motionReduced()?'instant':'smooth'});
         }else{
           lockActiveNav('#sec-search');
           resetViewportTop();
@@ -2531,6 +2537,7 @@ function syncClipInputsAndDuration(fromUserDuration=false){
   $('#astart').value=Number(clipStart.toFixed(1));$('#aend').value=Number(clipEnd.toFixed(1));
   $('#astart').max=Number(Math.max(0,dur-minSpan).toFixed(1));$('#aend').max=Number(dur.toFixed(1));
   drawWaveform();
+  updateRankEstimate();
 }
 
 function drawWaveform(){
@@ -3172,32 +3179,40 @@ function getVinylSprite(resScale=1){
   const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   g.save();g.beginPath();g.arc(C,C,R,0,Math.PI*2);g.clip();
 
-  const base=g.createRadialGradient(C,C,R*0.18,C,C,R);
-  base.addColorStop(0,'#151515');
-  base.addColorStop(.28,'#0f0f0f');
-  base.addColorStop(.76,'#070707');
-  base.addColorStop(1,'#040404');
+  const base=g.createRadialGradient(C,C,R*0.3,C,C,R);
+  base.addColorStop(0,'#101010');
+  base.addColorStop(.44,'#0a0a0a');
+  base.addColorStop(.82,'#050505');
+  base.addColorStop(1,'#030303');
   g.fillStyle=base;g.fillRect(0,0,S,S);
 
-  for(const [a0,a1,alpha] of [[0.28,0.58,0.13],[0.92,1.18,0.06],[3.46,3.86,0.11],[4.08,4.4,0.05]]){
-    g.beginPath();g.moveTo(C,C);g.arc(C,C,R,a0,a1);g.closePath();g.fillStyle=`rgba(255,255,255,${alpha})`;g.fill();
-  }
-
-  const grooveStart=R*0.37, grooveEnd=R*0.94;
-  const grooves=28;
+  const grooveStart=R*0.362, grooveEnd=R*0.94;
+  const grooves=32;
   for(let i=0;i<grooves;i++){
     const p=i/(grooves-1), rr=grooveStart+(grooveEnd-grooveStart)*p;
     g.beginPath();g.arc(C,C,rr,0,Math.PI*2);
-    const alpha=(i%5===0)?0.085:(i%2===0?0.05:0.03);
+    const alpha=(i%6===0)?0.06:(i%2===0?0.032:0.02);
     g.strokeStyle=`rgba(255,255,255,${alpha})`;
-    g.lineWidth=((i%5===0)?1.9:1.15)*(S/560);
+    g.lineWidth=((i%6===0)?1.55:0.95)*(S/560);
     g.stroke();
   }
 
-  const rim=g.createRadialGradient(C,C,R*0.76,C,C,R);
+  const sheen1=g.createRadialGradient(C+R*0.23,C-R*0.38,R*0.03,C+R*0.23,C-R*0.38,R*0.36);
+  sheen1.addColorStop(0,'rgba(255,255,255,.08)');
+  sheen1.addColorStop(.24,'rgba(255,255,255,.035)');
+  sheen1.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=sheen1;g.fillRect(0,0,S,S);
+
+  const sheen2=g.createRadialGradient(C-R*0.28,C+R*0.32,R*0.02,C-R*0.28,C+R*0.32,R*0.22);
+  sheen2.addColorStop(0,'rgba(255,255,255,.03)');
+  sheen2.addColorStop(.4,'rgba(255,255,255,.012)');
+  sheen2.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=sheen2;g.fillRect(0,0,S,S);
+
+  const rim=g.createRadialGradient(C,C,R*0.8,C,C,R);
   rim.addColorStop(0,'rgba(255,255,255,0)');
-  rim.addColorStop(.82,'rgba(255,255,255,.018)');
-  rim.addColorStop(.97,'rgba(255,255,255,.09)');
+  rim.addColorStop(.88,'rgba(255,255,255,.01)');
+  rim.addColorStop(.975,'rgba(255,255,255,.05)');
   rim.addColorStop(1,'rgba(0,0,0,.28)');
   g.fillStyle=rim;g.fillRect(0,0,S,S);
   g.restore();
@@ -3208,12 +3223,13 @@ function getVinylSprite(resScale=1){
   else{g.fillStyle='#111';g.fillRect(C-LR,C-LR,LR*2,LR*2);g.fillStyle='#fff';g.font=`600 ${Math.round(LR*0.75)}px ${CFONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText('♪',C,C+2)}
   g.restore();
 
-  g.beginPath();g.arc(C,C,LR,0,Math.PI*2);g.lineWidth=1.5*(S/560);g.strokeStyle='rgba(255,255,255,.07)';g.stroke();
+  g.beginPath();g.arc(C,C,LR,0,Math.PI*2);g.lineWidth=1.5*(S/560);g.strokeStyle='rgba(255,255,255,.04)';g.stroke();
+  g.beginPath();g.arc(C,C,LR+R*0.012,0,Math.PI*2);g.lineWidth=2*(S/560);g.strokeStyle='rgba(0,0,0,.2)';g.stroke();
 
   const SR=Math.round(R*0.055);
   const spindle=g.createRadialGradient(C-(SR*.25),C-(SR*.25),SR*.2,C,C,SR);
-  spindle.addColorStop(0,'#1d1d1d');
-  spindle.addColorStop(.6,'#050505');
+  spindle.addColorStop(0,'#1c1c1c');
+  spindle.addColorStop(.58,'#050505');
   spindle.addColorStop(1,'#000');
   g.beginPath();g.arc(C,C,SR,0,Math.PI*2);g.fillStyle=spindle;g.fill();
   vinylCache={key:k,canvas:c};return c;
@@ -3430,7 +3446,7 @@ $('#resolution').onchange=()=>{scheduleSave();scheduleLivePreview()};
 $('#bgStyle').onchange=()=>{syncExportUI();scheduleSave();scheduleLivePreview()};
 $('#bgCustom').oninput=()=>{scheduleSave();scheduleLivePreview()};
 $('#vinylOpt').onchange=()=>{scheduleSave();scheduleLivePreview()};
-$('#duration').onchange=()=>{if(scrubberBuf)syncClipInputsAndDuration(true);scheduleSave()};
+$('#duration').onchange=()=>{if(scrubberBuf)syncClipInputsAndDuration(true);updateRankEstimate();scheduleSave()};
 
 /* ---------- Export Pipeline (WebCodecs MP4 + MediaRecorder Fallback + PNG) ---------- */
 async function getAudioBuffer(actx){
@@ -4142,7 +4158,18 @@ function formatMB(bytes){return (bytes/1e6).toFixed(bytes<1e6?2:1)+' MB'}
 let rankPNGTimer=null,rankPNGSeq=0,rankPNGBytes=null;
 function invalidateRankPNG(){clearTimeout(rankPNGTimer);++rankPNGSeq;rankPNGBytes=null;updateRankEstimate()}
 function scheduleRankPNG(cv){clearTimeout(rankPNGTimer);const seq=++rankPNGSeq;rankPNGTimer=setTimeout(()=>{try{cv.toBlob(blob=>{if(seq!==rankPNGSeq||!blob)return;rankPNGBytes=blob.size;updateRankEstimate()},'image/png')}catch(e){}},400)}
-function updateRankEstimate(){const el=$('#rankSizeEstimate');if(!el)return;const res=$('#resolution').value,duration=Math.max(8,Math.min(180,+$('#duration').value||20));let bps=({720:10e6,1080:20e6,1440:35e6,2160:55e6})[parseInt(res)]||20e6;if(isMobile)bps*=.6;if($('#asrc').value!=='none')bps+=256000;el.textContent='estimated size · video ~'+formatMB(bps*duration/8)+' · PNG '+(rankPNGBytes===null?'calculating…':'~'+formatMB(rankPNGBytes))}
+function updateRankEstimate(){
+  const el=$('#rankSizeEstimate');if(!el)return;
+  const res=$('#resolution').value;
+  const duration=Math.max(8,Math.min(180,+$('#duration').value||20));
+  let videoBps=({720:10e6,1080:20e6,1440:35e6,2160:55e6})[parseInt(res)]||20e6;
+  if(isMobile)videoBps*=.6;
+  const audioBps=$('#asrc').value!=='none'?256000:0;
+  const localBytes=((videoBps+audioBps)*duration/8)*1.015;
+  const shareBytes=18*1e6;
+  const pngText=rankPNGBytes===null?'calculating…':'~'+formatMB(rankPNGBytes);
+  el.textContent='estimated size · local video ~'+formatMB(localBytes)+' · share video ~'+formatMB(shareBytes)+' · PNG '+pngText;
+}
 // Collection estimates sample the actual design in a small canvas. Scale compressed bytes by area.
 function sampleExportLayout(full){const f=Math.min(1,960/Math.max(full.width,full.height));return{width:Math.max(1,Math.round(full.width*f)),height:Math.max(1,Math.round(full.height*f)),zoom:full.zoom*f,dx:full.dx*f,dy:full.dy*f}}
 function samplePNGBytes(blob,full,sample){return Math.round(blob.size*(full.width*full.height)/(sample.width*sample.height))}
