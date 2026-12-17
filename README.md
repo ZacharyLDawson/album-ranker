@@ -1,4 +1,4 @@
-# /10 (Slash Ten)
+# /10 (slash10)
 
 <p align="center">
   <img src="logo.svg" alt="/10 — Slash Ten" width="402" />
