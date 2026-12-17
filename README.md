@@ -1,12 +1,12 @@
 # /10 (slash10)
 
 <p align="center">
-  <img src="logo.svg" alt="/10 — Slash Ten" width="402" />
+  <img src="logo.svg" alt="/10 — slash10" width="402" />
 </p>
 
 Rate your favourite albums, compare rankings and create shareable videos and images — directly in your browser.
 
-**[Open stable website](https://zacharyldawson.github.io/album-ranker/)** · [Experimental preview](https://album-ranker-experimental.pages.dev/)
+**[Open stable website](https://zacharyldawson.github.io/slash10/)** · [Experimental preview](https://album-ranker-experimental.pages.dev/)
 
 ## Features
 
@@ -35,4 +35,4 @@ Rate your favourite albums, compare rankings and create shareable videos and ima
 
 Single-page HTML, CSS and JavaScript with Canvas, Web Audio, WebCodecs and MediaRecorder; Supabase authentication and database; Cloudflare Workers and KV for sharing; hosted on GitHub Pages. No frontend build step required.
 
-[Privacy Policy](https://zacharyldawson.github.io/album-ranker/privacy.html)
+[Privacy Policy](https://zacharyldawson.github.io/slash10/privacy.html)
