@@ -1,12 +1,12 @@
-# Album Ranker
+# /10 (Slash Ten)
 
 <p align="center">
-  <img src="logo.png" alt="album-ranker" width="402" />
+  <img src="logo.svg" alt="/10 — Slash Ten" width="402" />
 </p>
 
 Rate your favourite albums, compare rankings and create shareable videos and images — directly in your browser.
 
-**[Open Album Ranker](https://zacharyldawson.github.io/album-ranker/)**
+**[Open stable website](https://zacharyldawson.github.io/album-ranker/)** · [Experimental preview](https://album-ranker-experimental.pages.dev/)
 
 ## Features
 
@@ -19,7 +19,7 @@ Rate your favourite albums, compare rankings and create shareable videos and ima
 - **Discography rankings:** Rank an artist's albums from your collection, discover unrated releases with session caching, switch between /10 and /5, and export custom discography photos.
 - **Sharing:** Preview, download or create share links for exports, with social embeds, estimated file sizes and adaptive video compression.
 - **My rankings:** Google or email sign-in, cloud synchronisation, favourites, search, sorting, highest-rated albums and tracks, and rating distributions.
-- **Social profiles:** Unique account-linked usernames, private or public profiles, exact username lookup, shareable profile links, opt-in album sharing, approved follows, mutual music taste comparison, blocking and reporting.
+- **Social profiles:** Unique account-linked usernames, private or public profiles, exact username lookup, shareable profile links, opt-in album sharing, approved follows, new-ranking following activity, mutual music taste comparison, blocking and reporting.
 - **Personalisation:** Dark (default), light and system themes, rating and export defaults, optional automatic saving, animated save notifications, reduced motion and unfinished ranking recovery.
 - **Interface:** Responsive terminal-style design, animated contextual navigation, odometer scores, smooth collection sorting and custom deletion confirmations (Shift + click to bypass).
 
