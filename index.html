@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>/10 (Slash Ten) — rate tracks &amp; export album ranking videos or photos</title>
+<title>/10 (Slash Ten) experimental — rate tracks &amp; export album ranking videos or photos</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Search any album, rate every track from 0 to 10 with interactive vinyl previews, attach a soundtrack, and export 16:9, 9:16, or 1:1 ranking videos and photos.">
 <meta property="og:title" content="/10 — Slash Ten">
@@ -1891,7 +1891,7 @@ function getCloudBackend(){
   };
 }
 const authClient=window.supabase?.createClient(DEFAULT_SUPABASE_URL,DEFAULT_SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const AUTH_REDIRECT=window.location.origin==='https://zacharyldawson.github.io'&&/^\/slash10(?:\/|$)/.test(window.location.pathname)?'https://zacharyldawson.github.io/slash10/':'https://zacharyldawson.github.io/album-ranker/';
+const AUTH_REDIRECT=window.location.origin==='https://album-ranker-experimental.pages.dev'?'https://album-ranker-experimental.pages.dev/':(window.location.origin==='https://zacharyldawson.github.io'&&/^\/slash10(?:\/|$)/.test(window.location.pathname)?'https://zacharyldawson.github.io/slash10/':'https://zacharyldawson.github.io/album-ranker/');
 const AR_AUTH_RETURN='albumRanker_googleReturn_v1';
 function markAuthReturn(on){try{if(on)sessionStorage.setItem(AR_AUTH_RETURN,'1');else sessionStorage.removeItem(AR_AUTH_RETURN)}catch(e){}}
 function hasAuthReturn(){try{return sessionStorage.getItem(AR_AUTH_RETURN)==='1'}catch(e){return false}}
