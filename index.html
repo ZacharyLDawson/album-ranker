@@ -1860,6 +1860,8 @@ document.querySelectorAll('.navlinks a[data-nav]').forEach(link=>{
 });
 
 /* Clicking logo refreshes to blank/no search if no album is selected; otherwise scrolls to top of main page */
+// Keep the historical [exp] header label on the testing host only.
+if(window.location.origin==='https://slash10-experimental.pages.dev')document.querySelector('.cli-logo span').textContent='/10 [exp]';
 document.querySelector('.cli-logo').addEventListener('click',e=>{
   e.preventDefault();
   setMobileMenuOpen(false);
