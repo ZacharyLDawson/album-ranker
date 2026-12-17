@@ -6,7 +6,7 @@
 
 Rate your favourite albums, compare rankings and create shareable videos and images — directly in your browser.
 
-**[Open stable website](https://zacharyldawson.github.io/slash10/)** · [Experimental preview](https://album-ranker-experimental.pages.dev/)
+**[Open stable website](https://zacharyldawson.github.io/slash10/)** · [Experimental preview](https://slash10-experimental.pages.dev/)
 
 ## Features
 
