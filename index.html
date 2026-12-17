@@ -1605,9 +1605,9 @@ input.compact-control,select.compact-control,.setting-row select,.setting-row in
 </dialog>
 <script>
 const DEFAULT_SUPABASE_URL='https://bdthokuoueyjekhkcgii.supabase.co', DEFAULT_SUPABASE_KEY='sb_publishable_lZLlBUt2jmMsqiQnFiRwlQ_iSkeVuGT';
-/* Share links: existing deployed share Worker URL, e.g. 'https://album-ranker-share.yourname.workers.dev'.
+/* Share links: existing deployed share Worker URL, e.g. 'https://slash10-share.yourname.workers.dev'.
    SHARE_TOKEN is only needed if you set UPLOAD_TOKEN on the worker. */
-const SHARE_ENDPOINT='https://album-ranker-share.matte96.workers.dev', SHARE_TOKEN='';
+const SHARE_ENDPOINT='https://slash10-share.matte96.workers.dev', SHARE_TOKEN='';
 const $=s=>document.querySelector(s);
 let album={title:'',artist:'',year:'',artUrls:[],img:null}, tracks=[], selected=null, lastPreviewIdx=null, loadId=0, searchId=0, manualUrl='', coverObjUrl='', origCover=null, lastVidUrl='', lastPhotoUrl='', scaleMax=10, ratingStep=0.1, trackSortMode='tracklist';
 let allResults=[], shownCount=0, hasExported=false, ratingsDirty=false, savePromptDismissed=false;
@@ -1891,7 +1891,7 @@ function getCloudBackend(){
   };
 }
 const authClient=window.supabase?.createClient(DEFAULT_SUPABASE_URL,DEFAULT_SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const AUTH_REDIRECT=window.location.origin==='https://album-ranker-experimental.pages.dev'?'https://album-ranker-experimental.pages.dev/':'https://zacharyldawson.github.io/slash10/';
+const AUTH_REDIRECT=['https://slash10-experimental.pages.dev','https://album-ranker-experimental.pages.dev'].includes(window.location.origin)?window.location.origin+'/':'https://zacharyldawson.github.io/slash10/';
 const AR_AUTH_RETURN='albumRanker_googleReturn_v1';
 function markAuthReturn(on){try{if(on)sessionStorage.setItem(AR_AUTH_RETURN,'1');else sessionStorage.removeItem(AR_AUTH_RETURN)}catch(e){}}
 function hasAuthReturn(){try{return sessionStorage.getItem(AR_AUTH_RETURN)==='1'}catch(e){return false}}
