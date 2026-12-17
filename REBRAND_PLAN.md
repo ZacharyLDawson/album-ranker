@@ -24,6 +24,11 @@ Status: visual rebrand implemented on development, 17 December 2026; live previe
 - Supabase project remains healthy; no database, project-name, authentication or redirect changes were needed for visual branding. Optional display name change via dashboard; leave project ref unchanged.
 - Before any repo rename, review new URL allowlisting and old-link compatibility below. Repo rename, domain decision, Google consent branding, stable release and actual interactive testing remain outstanding. Keep this plan until these agreed steps are completed or explicitly waived, then delete it and its AGENTS.md reference.
 
+## Branch consolidation and logo quality
+- Experimental history merged into development; all experimental-only frontend differences were older branding, redirect, favourite sync, pagination or feed copy superseded by development. Both branch refs are aligned at consolidation; use development thereafter.
+- README restores current main feature descriptions and uses scalable logo.svg. Raster logo is antialiased 2560×1040, profile 1080×1080, OAuth logo 256×256. Google verification file unchanged. No changes to live production or auth settings.
+- Google verification pending: check exact status in Branding/Verification Center. Existing stable homepage is still old brand; do not submit a mismatched name or change URLs during an active review. Confirm Search Console ownership and new Supabase redirect before repository rename.
+
 ## Compatibility boundaries — do not rename
 - Keep existing Supabase project ref bdthokuoueyjekhkcgii, API URL, auth users and IDs, rankings, profiles, followers, blocks, RPCs, RLS and schema names (including album_ranker_private). Display-name rename of the project is optional only; no new project, database migration or key rotation needed for branding.
 - Preserve local/session storage keys: albumRanker_settings_v1, albumRanker_v1_session, albumRanker_v1_hist_*, albumRanker_draft_v1_*, albumRanker_googleReturn_v1, and any other persisted keys. Do not rename them merely for branding. Review Supabase client storage key as well.
