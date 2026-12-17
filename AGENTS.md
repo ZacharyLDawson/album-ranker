@@ -1,9 +1,9 @@
-# Album Ranker — coding agent instructions
+# /10 (Slash Ten) — coding agent instructions
 
 ## Project and release workflow
-- Pending /10 rebrand: read `REBRAND_PLAN.md` before branding or URL changes. Planning only until the owner requests implementation; do not rename infrastructure or release without explicit approval.
+- /10 visual rebrand is implemented on development. Read `REBRAND_PLAN.md` for outstanding deployment and URL migration steps until completed; no production release or infrastructure rename without explicit approval.
 - `main` is the stable GitHub Pages source; `development` is the persistent experimental workspace. Cloudflare Pages automatically deploys `development` to https://album-ranker-experimental.pages.dev/. Use this site for experimental previews. Auth redirects recognise this exact origin, otherwise retain the stable GitHub Pages URL. The owner has added the experimental URL to Supabase's redirect allowlist. Both deployments use the same Supabase database; avoid destructive live tests.
-- Album Ranker is a small, responsive browser app for rating albums and exporting ranking media. Preserve its terminal-inspired identity and keep the user experience simple.
+- /10 (Slash Ten) is a small, responsive browser app for rating albums and exporting ranking media. Preserve its terminal-inspired identity and keep the user experience simple.
 - Repository: `ZacharyLDawson/album-ranker`. Production: `https://zacharyldawson.github.io/album-ranker/`. The production entry point is `index.html` on `main`.
 - **Development branch first.** The owner has authorised direct commits to `development`. Fetch its current `index.html` before each implementation, make targeted edits, validate, and commit to that same file on `development`. Keep experimental branding on development. Do not publish, merge, or push changes to `main` without explicit owner approval. No separate HTML download is necessary unless requested.
 - Use the current `development` branch as the working source, unless the owner explicitly provides a newer file. Preserve unrelated changes and user data; inspect current branch state and avoid overwriting concurrent edits.
@@ -12,6 +12,7 @@
 - When asked for ideas/sketches, provide prototypes first, not an implementation or deployment. Explain material trade-offs and get approval before large redesigns. Be concise, specific and honest about validation and limitations.
 
 ## Design system
+- Brand: visible `/10`, searchable Slash Ten or slash10. Use existing SF Mono / JetBrains Mono / IBM Plex Mono stack, 600-weight 16px header with blinking cursor; static social icon and favicon use JetBrains Mono SemiBold glyph outlines. Preserve legacy storage keys, project references, URLs and worker IDs until a coordinated migration.
 - Dark is the default. Light and system themes are optional; respect CSS theme tokens and keep export backgrounds independent of website theme. Preserve the existing monospace fonts, restrained black/white/grey palette, sharp corners, thin borders and terminal-style logo/cursor. Use the existing rating gradient; purple only for a perfect score. Green is a small success accent and red a small destructive accent, not a whole tinted panel.
 - Maintain consistent layout across ranker, compare, account and settings: same 940px maximum container width, desktop 20px gutters, 4px spacing rhythm, 32px section spacing, 16px panel padding/gaps, 8px action gaps, 40px standard and 32px compact controls, 56px small covers. Reuse shared CSS variables; scale down appropriately on mobile. Avoid horizontal overflow, inconsistent card widths, excessive labels, redundant separators and technical explanatory copy in the UI.
 - Primary paired export actions should have matching white backgrounds in dark theme and appropriate inverse colours in light theme. Align buttons, inputs, selects, icons, rows and headings. Preserve square album artwork and existing vinyl geometry, refined grooves, tonearm and spinning behaviour.

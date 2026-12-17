@@ -1,6 +1,6 @@
 # /10 rebrand — implementation handoff
 
-Status: planning only, 17 December 2026. Owner approved the visual direction; implementation is deferred until the owner requests it. Do not treat this plan as approval to release, rename infrastructure, buy a domain, change auth settings, or deploy a worker.
+Status: visual rebrand implemented on development, 17 December 2026; live preview and manual infrastructure review remain. Do not treat this plan as approval to release, rename infrastructure, buy a domain, change auth settings, or deploy a worker. Remove this file and its AGENTS.md reference once the remaining approved migration/review tasks are complete.
 
 ## Agreed identity
 - Visible brand: `/10`; spoken/searchable name: Slash Ten / slash10. Candidate domain: slash10.fm (availability and trademark clearance not verified).
