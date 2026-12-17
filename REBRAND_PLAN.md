@@ -1,0 +1,42 @@
+# /10 rebrand — implementation handoff
+
+Status: planning only, 17 December 2026. Owner approved the visual direction; implementation is deferred until the owner requests it. Do not treat this plan as approval to release, rename infrastructure, buy a domain, change auth settings, or deploy a worker.
+
+## Agreed identity
+- Visible brand: `/10`; spoken/searchable name: Slash Ten / slash10. Candidate domain: slash10.fm (availability and trademark clearance not verified).
+- Use the existing website font stack (SF Mono, JetBrains Mono, IBM Plex Mono, monospace), existing 600 weight and 16px header size, and the existing blinking cursor. Do not use the earlier blocky custom logo or sidebar mockup.
+- Keep the existing 940px layout, top navigation, monochrome dark/light themes, rating gradients (purple only for perfect score), shared row typography, odometer/cascade/FLIP animations and all functional elements. Read AGENTS.md every session.
+- Social avatar: centered static /10 in the same mono font, white on black, no cursor, 1080x1080 PNG with circle-safe margins. Provide scalable SVG and small favicon variants; verify at 32px, light and dark.
+
+## Phase 1 — visual rebrand, existing URLs
+- [ ] Fetch current development index.html and AGENTS.md. Compare actual main/development files, not just merge-base statistics. Record starting SHAs and preserve main-only changes.
+- [ ] index.html: page title (retain experimental distinction on development), og:title and relevant metadata, header .cli-logo text, search-page h1, settings intro, comparison and discography canvas heading strings (currently branded album-ranker), and any other visible brand strings. Review export/share filenames and labels for safe slash10 slugs (never use a slash in a filename). Do not replace generic references to ranking albums.
+- [ ] Add favicon link and actual asset; update logo.png for README, create social profile PNG and logo SVG; keep cursor CSS/animation and existing sizing, use theme-aware text for live header.
+- [ ] Update privacy.html brand/title/footer; preserve actual operator/contact and legal content, verification file and relative links. Review whether social/privacy descriptions accurately reflect current features, without inventing commitments.
+- [ ] README.md: brand, logo alt text, open-site and privacy links (current URLs until cutover); document current features concisely for release.
+- [ ] AGENTS.md: new brand and approved design rules, retain actual URLs/branch workflow until migration. Avoid global find/replace.
+- [ ] Check worker repository/location separately: development tree contains no worker source. Existing SHARE_ENDPOINT is https://album-ranker-share.matte96.workers.dev. Review generated HTML, Open Graph site name/title, fallback metadata, headers, filenames, logo, and website links in the actual deployed worker source. Preserve API contract, stored media, URL tokens, KV bindings, CORS and 20 MiB/365-day limits. Do not deploy without approval; keep old shared URLs working.
+
+## Compatibility boundaries — do not rename
+- Keep existing Supabase project ref bdthokuoueyjekhkcgii, API URL, auth users and IDs, rankings, profiles, followers, blocks, RPCs, RLS and schema names (including album_ranker_private). Display-name rename of the project is optional only; no new project, database migration or key rotation needed for branding.
+- Preserve local/session storage keys: albumRanker_settings_v1, albumRanker_v1_session, albumRanker_v1_hist_*, albumRanker_draft_v1_*, albumRanker_googleReturn_v1, and any other persisted keys. Do not rename them merely for branding. Review Supabase client storage key as well.
+- Preserve production and experimental AUTH_REDIRECT until URL migration is approved. Google OAuth, email signup confirmation, profile share and feed profile links currently depend on AUTH_REDIRECT. Consider separating canonical public profile URL from login return URL only if needed for the migration.
+- Supabase migration audit: live migration registry currently contains 20261216174619 and 20261216175450, also in development. Previous new-rankings-only feed SQL was applied directly; reconcile live function/column definitions and record missing migrations separately before any future schema rebuild. Do not rerun DDL blindly.
+
+## Phase 2 — validation and experimental review
+- [ ] Test JS syntax, HTML IDs and asset paths, mobile/desktop layout, light/dark/reduced motion, search/rate/audio/export, header reveal and cursor.
+- [ ] Test cloud account sign-in/out and username onboarding, saved rankings, favourites, guest draft recovery, profile visibility, follows and new-only feed using safe fixtures/test accounts. Preserve paginated reads and atomic favourite updates now in development but missing from main.
+- [ ] Check PNG/video all relevant formats, /5 and /10, comparison and discography branding; share preview metadata and links. Confirm score animations and no regression to perfect-score colours.
+- [ ] Commit to development only, inspect Cloudflare deployment, provide https://album-ranker-experimental.pages.dev/ to owner. No main release without explicit approval.
+
+## Phase 3 — optional URL/repository migration (separate owner approval)
+- GitHub permits repo renames via Settings > General > Repository name > Rename. Proposed repo slug slash10 (confirm owner namespace availability). Git history/branches stay intact, repository URLs normally redirect, but GitHub Pages project site URLs do not. Do not assume old /album-ranker/ links survive. Connected GitHub tool has no repository rename action; owner/admin dashboard required.
+- Prefer securing a stable custom domain first if owner wants one; verify availability, cost, name conflicts, DNS/HTTPS and GitHub Pages settings. No purchases authorized. Otherwise plan target https://zacharyldawson.github.io/slash10/.
+- [ ] Inventory current URLs, old profile links, existing media share URLs, search verification, README/privacy, og:url, GitHub nav link, AUTH_REDIRECT and worker canonical/back links. Plan old-URL redirect/compatibility before rename; GitHub warns reusing old repo name removes repo redirects. Avoid creating old-name redirect repo without explicit tradeoff approval.
+- [ ] Prepare Supabase Auth URL Configuration: add exact new allowed redirect URL before switching frontend; retain old production and experimental URLs during transition. Change Site URL to new production only at cutover; review email templates. Google Cloud consent screen app name/logo/homepage/privacy policy and authorized domains may need owner update/verification. Keep existing Supabase Google callback and OAuth client credentials if project ref unchanged. Do not change Google OAuth settings merely for cosmetic rename. Check dashboards; connector cannot read/write these auth settings directly.
+- [ ] Verify Cloudflare Pages GitHub integration still targets development after rename; reconnect if necessary. Keep current pages.dev hostname for continuity unless separately approved. Keep worker hostname and KV for old shares; a branded hostname can be an alias later if desired.
+- [ ] Browser storage is origin-scoped: path-only GitHub Pages rename is same origin, but custom domain or new pages.dev hostname means different origin, local guest ratings/drafts/preferences and auth sessions will not automatically transfer. Offer safe export/import or migration/reauth plan before domain cutover. Never put auth tokens in URLs.
+- [ ] Coordinate new deployment, links, auth allowlist/default URL, old-link handling, Google consent/verification and privacy links; test on new URL before retiring old one. Confirm backups, rollback commit and old redirect settings. GitHub rename rollback does not guarantee URL continuity; prefer staged migration.
+- [ ] Release only with owner approval, preserving main's changes and correct production OAuth routing. Keep development as the persistent experimental branch, not the historical branch named experimental.
+
+References: https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository ; https://supabase.com/docs/guides/auth/redirect-urls .
