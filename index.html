@@ -5158,7 +5158,9 @@ const tasteMap=(()=>{
  }
  function filtered(s){
   const genre=ui('Genre').value,artist=ui('Artist').value,rating=ui('Rating').value;
-  return s.nodes.filter(n=>(ui('Extras').checked||n.score!=null)&&(!artist||artist===n.artist)&&(!genre||genre===(n.genre||'Genre unknown'))&&
+  // Discover scopes catalogue suggestions only. Saved albums use the regular filters.
+  const scope=ui('Scope').value,extras=ui('Extras').checked;
+  return s.nodes.filter(n=>(n.score!=null||(extras&&(!scope||n.artist===scope)))&&(!artist||artist===n.artist)&&(!genre||genre===(n.genre||'Genre unknown'))&&
     (!rating||(rating==='new'?n.score==null:n.score!=null&&(rating==='rated'||(rating==='low'?n.score<5:n.score>=Number(rating))))));
  }
  function options(id,values,all){
@@ -5407,7 +5409,7 @@ const tasteMap=(()=>{
   };
   if(s.artists.has(n.artist)){
    const more=add('button','discover more by this artist');
-   more.onclick=()=>{pane('Discover');ui('Scope').value=n.artist;ui('Lookup').focus()};
+   more.onclick=()=>{pane('Discover');if(!s.loading){ui('Scope').value=n.artist;scopeChanged()}ui('Lookup').focus()};
   }
   if(n.score!=null){
    for(const [i,t] of cmpTracks(a).sort((a,b)=>b.score-a.score||a.index-b.index).entries()){
@@ -5453,8 +5455,15 @@ const tasteMap=(()=>{
   pane();s.layoutChanged=true;s.mode=mode;reflow(s);
  };
  for(const id of ['Genre','Artist','Rating','Extras'])ui(id).onchange=()=>reflow(session);
+ function scopeChanged(){
+  const s=session;
+  if(!s.loading)report(s);
+  reflow(s);
+ }
+ ui('Scope').onchange=scopeChanged;
  function clearFilters(){
-  for(const id of ['Genre','Artist','Rating','Search'])ui(id).value='';
+  for(const id of ['Genre','Artist','Rating','Search','Scope'])ui(id).value='';
+  if(!session.loading)report(session);
   ui('Extras').checked=true;pane();reflow(session);
  }
  ui('Clear').onclick=ui('Reset').onclick=clearFilters;
@@ -5556,8 +5565,10 @@ const tasteMap=(()=>{
   return discCacheKey(s.uid,artistKey(name),s.artists.get(name).map(n=>n.source));
  }
  function report(s,prefix=''){
-  const left=s.original.filter(n=>!n.genre).length,extra=s.nodes.length-s.original.length;
-  ui('Report').textContent=prefix+[extra?extra+' unrated releases':'',left?left+' without a genre':''].filter(Boolean).join(' · ');
+  const scope=ui('Scope').value;
+  const left=s.original.filter(n=>(!scope||scope===n.artist)&&!n.genre).length;
+  const extra=s.nodes.filter(n=>n.score==null&&(!scope||scope===n.artist)).length;
+  ui('Report').textContent=prefix+[extra||s.matched.has(scope)?extra+' unrated release'+(extra===1?'':'s'):'',left?left+' without a genre':''].filter(Boolean).join(' · ');
   ui('Lookup').disabled=!s.artists.size||!!s.job;
  }
  ui('Lookup').onclick=async()=>{
