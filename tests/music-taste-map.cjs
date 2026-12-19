@@ -1,0 +1,98 @@
+// Run with node --test tests/music-taste-map.cjs. No network, accounts or dependencies.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const controls = {};
+function element(selector) {
+  if (!controls[selector]) {
+    assert.ok(html.includes('id="' + selector.slice(1) + '"'), selector);
+    controls[selector] = {
+      value: '', checked: true, children: [], getContext: () => ({}), querySelectorAll: () => []
+    };
+  }
+  return controls[selector];
+}
+// Exercise the actual inline implementation without shipping any test hooks to users.
+const script = html.slice(html.indexOf('const tasteMap=(()=>'), html.indexOf('/* ---------- Boot ---------- */'));
+const functions = ['cmpStats', 'cmpTracks', 'collectionScore', 'ratingColor', 'clamp', 'discTitleKey', 'searchFold'];
+const helpers = functions.map(name => {
+  const match = html.match(new RegExp('^function ' + name + '\\(.*', 'm'));
+  assert.ok(match, name);
+  return match[0].endsWith('}') ? match[0] : html.slice(match.index, html.indexOf('\n}', match.index) + 2);
+});
+const api = vm.runInNewContext([
+  ...helpers, html.match(/^const searchSymbols=.*/m)[0],
+  script.replace('return {dismiss};', 'return {makeNode,arrange,filtered,mergeCatalogue,scoreText};'),
+  'tasteMap'
+].join('\n'), { $: element });
+
+function album(i, rating=i%11) {
+  return {
+    artist: 'Artist ' + i%17, title: 'Record ' + i, year: String(1980+i%40),
+    genre: ['Jazz','Rock','Soul','','Electronic'][i%5],
+    tracks: [{ name: 'Track', rating }]
+  };
+}
+
+test('scripts parse and map controls have unique IDs', () => {
+  for (const match of html.matchAll(/<script>(.*?)<\/script>/gs)) new vm.Script(match[1]);
+  for (const [,id] of script.matchAll(/ui\('(\w+)'\)/g)) {
+    assert.equal(html.split('id="tm' + id + '"').length, 2, id);
+  }
+});
+
+test('normalised ratings, including near-perfect averages, use exact 10 semantics', () => {
+  const perfect = api.makeNode({ ...album(0,5), scaleMax: 5 });
+  const near = api.makeNode({ ...album(0), tracks: Array.from({length:50}, (_,i) => ({ rating:i ? 10 : 9.9 })) });
+  assert.equal(perfect.score,10);
+  assert.equal(api.scoreText(near),'9.99 / 10');
+  assert.notEqual(near.color,perfect.color);
+  assert.equal(near.color,api.makeNode(album(2,9)).color);
+  assert.ok(perfect.size > near.size && near.size > api.makeNode(album(3,0)).size);
+});
+
+test('all modes fit without collisions and ignore input order', () => {
+  const signature = result => JSON.stringify(result.points.map(p => [p.n.key,p.x,p.y]));
+  for (const size of [0,1,4,7,8,9,24,500]) {
+    const input = Array.from({length:size}, (_,i) => api.makeNode(album(i)));
+    for (const aspect of [0.48,1,1.8]) for (const mode of ['artist','genre','rating','year']) {
+      const result = api.arrange(input,mode,aspect);
+      assert.equal(result.points.length,size);
+      assert.equal(signature(result),signature(api.arrange(input.slice().reverse(),mode,aspect)));
+      for (const [i,p] of result.points.entries()) {
+        assert.ok(Math.abs(p.x)+p.n.size/2 <= result.width/2);
+        assert.ok(Math.abs(p.y)+p.n.size/2 <= result.height/2);
+        for (let j=0; j<i; j++) {
+          const q = result.points[j];
+          assert.ok(Math.max(Math.abs(p.x-q.x), Math.abs(p.y-q.y)) >= (p.n.size+q.n.size)/2);
+        }
+      }
+    }
+  }
+});
+
+test('catalogue enrichment preserves saved data and never scores missing releases', () => {
+  const source = { ...album(0,9), genre:'' };
+  const saved = api.makeNode(source);
+  const s = { nodes:[saved], artists:new Map([[saved.artist,[saved]]]), matched:new Set() };
+  api.mergeCatalogue(s,saved.artist,[
+    { ...source, genre:'Soul' },
+    { p:'itunes', id:1, title:'Older', releaseDate:'2012', genre:'Rock' },
+    { p:'itunes', id:2, title:'Recent', releaseDate:'2022', genre:'Soul' }
+  ]);
+  assert.equal(source.genre,'');
+  assert.equal(saved.genre,'Soul');
+  assert.equal(s.nodes.length,3);
+  assert.equal(s.nodes.find(n => n.recommended).title,'Recent');
+  assert.ok(s.nodes.slice(1).every(n => n.score === null));
+  element('#tmRating').value='new';
+  assert.equal(api.filtered(s).length,2);
+  element('#tmGenre').value='Rock';
+  assert.equal(api.filtered(s).length,1);
+  element('#tmExtras').checked=false;
+  assert.equal(api.filtered(s).length,0);
+});
