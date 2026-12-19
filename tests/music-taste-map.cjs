@@ -26,7 +26,7 @@ const helpers = functions.map(name => {
 });
 const api = vm.runInNewContext([
   ...helpers, html.match(/^const searchSymbols=.*/m)[0],
-  script.replace('return {dismiss};', 'return {makeNode,arrange,filtered,mergeCatalogue,scoreText,report,matchRelease,cleanGenre};'),
+  script.replace('return {dismiss,openDemo(){document.body.append(dialog);launch(true)}};', 'return {demoCollection,demoTitle,makeNode,arrange,filtered,mergeCatalogue,scoreText,report,matchRelease,cleanGenre};'),
   'tasteMap'
 ].join('\n'), { $: element });
 
@@ -146,7 +146,7 @@ test('automatic genre lookup falls back to verified Deezer detail and skips manu
   const calls=[],writes=[];
   const runtime = vm.runInNewContext([
     ...helpers,html.match(/^const searchSymbols=.*/m)[0],
-    script.replace('return {dismiss};','return {makeNode,run(s){session=s;return enrichGenres(s)}};'),
+    script.replace('return {dismiss,openDemo(){document.body.append(dialog);launch(true)}};','return {makeNode,run(s){session=s;return enrichGenres(s)}};'),
     'tasteMap'
   ].join('\n'),{
     $:element,getSession:()=>({id:'test'}),bounded:p=>p,dz:path=>path,
@@ -172,4 +172,19 @@ test('automatic genre lookup falls back to verified Deezer detail and skips manu
   await runtime.run(s);
   assert.equal(calls.length,3);
   element('#tasteMap').open=false;
+});
+
+test('demo supplies an isolated collection with all score bands and unrated releases',()=>{
+  const samples=api.demoCollection();
+  assert.equal(samples.length,150);
+  assert.equal(new Set(samples.map(x=>x.artist+'|'+x.title)).size,150);
+  assert.equal(new Set(samples.map(x=>x.artist)).size,25);
+  assert.equal(new Set(samples.map(x=>x.genre)).size,11);
+  assert.equal(samples.filter(x=>x.sampleScore===null).length,25);
+  assert.equal(new Set(samples.filter(x=>x.sampleScore!==null).map(x=>Math.floor(x.sampleScore))).size,11);
+  assert.equal(api.demoTitle('Abbey Road (Remastered 2009)'),api.demoTitle('Abbey Road'));
+  const nodes=samples.map(a=>api.makeNode(a,a.sampleScore===null,a.sampleScore));
+  for(const mode of ['genre','artist','rating','year'])assert.equal(api.arrange(nodes,mode,1.7).points.length,150);
+  samples[0].title='changed';
+  assert.notEqual(api.demoCollection()[0].title,'changed');
 });
