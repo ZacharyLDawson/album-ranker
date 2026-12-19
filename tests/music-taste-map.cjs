@@ -26,7 +26,7 @@ const helpers = functions.map(name => {
 });
 const api = vm.runInNewContext([
   ...helpers, html.match(/^const searchSymbols=.*/m)[0],
-  script.replace('return {dismiss};', 'return {makeNode,arrange,filtered,mergeCatalogue,scoreText,report};'),
+  script.replace('return {dismiss};', 'return {makeNode,arrange,filtered,mergeCatalogue,scoreText,report,matchRelease,cleanGenre};'),
   'tasteMap'
 ].join('\n'), { $: element });
 
@@ -126,4 +126,50 @@ test('Discover scopes cached unrated releases and counts without losing other ar
   element('#tmExtras').checked=true;
   scope.value='';
   assert.equal(api.filtered(s).length,original.length+4);
+});
+
+test('album matches handle joint credits, editions and inconsistent genre labels', () => {
+  const n = { title:'JACKBOYS 2', artist:'Travis Scott', year:'2025' };
+  const joint = { title:'JACKBOYS 2', artist:'JACKBOYS & Travis Scott', releaseDate:'2025-07-13', genre:'Hip-Hop/Rap' };
+  assert.equal(api.matchRelease(n,[joint]),joint);
+  for (const changes of [{title:'JACKBOYS'}, {artist:'Another artist'}, {releaseDate:'2019'}, {title:'JACKBOYS 3'}]) {
+    assert.equal(api.matchRelease(n,[{...joint,...changes}]),null);
+  }
+  assert.equal(api.matchRelease(n,[joint,{...joint,genre:'Rock'}]),null);
+  const alt = {title:'Élan (Deluxe Edition)',artist:'First & Second',year:'2022'};
+  assert.ok(api.matchRelease(alt,[{...alt,title:'Elan'}]));
+  assert.equal(api.cleanGenre('Rap/Hip Hop'),'Hip-Hop/Rap');
+  assert.equal(api.cleanGenre('Music'),'');
+});
+
+test('automatic genre lookup falls back to verified Deezer detail and skips manual albums',async()=>{
+  const calls=[],writes=[];
+  const runtime = vm.runInNewContext([
+    ...helpers,html.match(/^const searchSymbols=.*/m)[0],
+    script.replace('return {dismiss};','return {makeNode,run(s){session=s;return enrichGenres(s)}};'),
+    'tasteMap'
+  ].join('\n'),{
+    $:element,getSession:()=>({id:'test'}),bounded:p=>p,dz:path=>path,
+    getJSON:async url=>{calls.push(url);return {results:[]}},
+    jsonp:async url=>{
+      calls.push(url);
+      const album={id:20,artist:{name:'Performer'},title:'Release',release_date:'2024-02-09'};
+      return url.startsWith('search/')?{data:[album]}:{...album,genres:{data:[{name:'Jazz'}]}};
+    },
+    writeStorage:(key,val)=>writes.push([key,val])
+  });
+  element('#tasteMap').open=true;
+  const node=runtime.makeNode({...album(0),genre:'',title:'Release',artist:'Performer',year:'2024',
+    artUrls:['https://is1-ssl.mzstatic.com/image/thumb/example/600x600bb.jpg']});
+  const manual=runtime.makeNode({...album(1),genre:''});
+  const s={uid:'test',nodes:[node,manual],artists:new Map([[node.artist,[]],[manual.artist,[]]]),
+    checkedGenres:new Set(),genreCache:new Map(),genreStore:'test-cache',pointers:new Set(),pane:'Detail'};
+  await runtime.run(s);
+  assert.equal(node.genre,'Jazz');
+  assert.equal(manual.genre,'');
+  assert.equal(writes.length,1);
+  assert.equal(calls.length,3);
+  await runtime.run(s);
+  assert.equal(calls.length,3);
+  element('#tasteMap').open=false;
 });
