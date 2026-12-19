@@ -202,3 +202,34 @@ test('artist focus dims unrelated albums even when unrated releases are hidden',
   assert.equal(api.focusOpacity(extra,a.artist,null),1);
   assert.equal(api.focusOpacity(b,'',null),1);
 });
+
+test('Google return keeps Account and Taste Map available while Supabase restores the session', async () => {
+  const boot = html.slice(html.indexOf('(async()=>{', html.indexOf('/* ---------- Boot')), html.lastIndexOf('</script>'));
+  const account = html.slice(html.indexOf('async function renderAccountView'),html.indexOf('function handleSessionChange'));
+  for (const origin of ['https://zacharyldawson.github.io','https://slash10-experimental.pages.dev']) {
+    for (const delayed of [true,false]) {
+      let session = delayed ? null : {id:'owner'}, view, listener, pending;
+      const button = {disabled:true};
+      const ctx = vm.createContext({
+        window:{location:{origin}},location:{hash:'#access_token=test',search:''},URLSearchParams,
+        hasAuthReturn:()=>true,markAuthReturn(){},safeSetHash(hash){ctx.location.hash=hash},
+        getSession:()=>session,cloudReady:async()=>session,authClient:{auth:{onAuthStateChange(cb){listener=cb}}},
+        showView(v){view=v;if(v==='account')pending=ctx.renderAccountView()},
+        handleSessionChange(s){session=s;if(view==='account')pending=ctx.renderAccountView()},
+        renderDraft(){},syncError(e){throw e},arSocial:{enter(){}},accStatus(){},updateSavePrompt(){},
+        $:id=>id==='#openTasteMap'?button:{classList:{add(){},remove(){}}},
+        syncAccountRankings:async()=>session?[{title:'DAMN.'}]:[],animateAccountStats(){},renderSavedRankings(){},renderCollection(){}
+      });
+      vm.runInContext(html.match(/^const AUTH_REDIRECT=.*/m)[0]+'\n'+account,ctx);
+      assert.equal(vm.runInContext('AUTH_REDIRECT',ctx),origin+(origin.includes('github.io')?'/slash10/':'/'));
+      await vm.runInContext(boot,ctx);
+      await pending;
+      if(delayed)listener('SIGNED_IN',{id:'owner'});
+      await pending;
+      assert.equal(view,'account');
+      assert.equal(ctx.location.hash,'#account');
+      assert.equal(button.disabled,false);
+      assert.equal(ctx.cachedAccountList[0].title,'DAMN.');
+    }
+  }
+});

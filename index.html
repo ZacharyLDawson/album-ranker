@@ -4436,6 +4436,7 @@ async function renderAccountView(opts={}){
 
   $('#openTasteMap').disabled=true;
   const loaded=await syncAccountRankings();if(getSession()?.id!==sess?.id)return;cachedAccountList=loaded;
+  $('#openTasteMap').disabled=false;
   animateAccountStats(cachedAccountList,opts.animateStats===true);
   renderSavedRankings(cachedAccountList,{animate:false});renderCollection(cachedAccountList);
 }
@@ -4443,7 +4444,7 @@ async function renderAccountView(opts={}){
 function handleSessionChange(session){
   const before=getSession()?.id;cloudSession=session;const after=getSession()?.id;
   if(before===after)return;
-  tasteMap.dismiss();arSocial.reset();
+  tasteMap.dismiss();$('#openTasteMap').disabled=true;arSocial.reset();
   clearTimeout(saveTimer);++saveGeneration;autoSaveActive=false;cachedAccountList=[];compareItems=[];++compareLoadId;closeAllCompareExplorers();discCatalogueCache.clear();discCataloguePending.clear();resetDiscography();renderCollection([]);
   if(activeDraftOwner&&activeDraftOwner!=='guest'&&activeDraftOwner!==after){++loadId;tracks=[];album={title:'',artist:'',year:'',artUrls:[],img:null};selected=null;draftDirty=false;activeDraftOwner=null;hasExported=false;player.stopAll();stopAudition();$('#album').classList.add('hide')}
   else if(activeDraftOwner==='guest'&&after&&tracks.length){activeDraftOwner=after;if(draftDirty&&!readStorage(draftKey(),null))keepDraft()}
@@ -4771,7 +4772,6 @@ function collectionScore(s){return cmpStats(s).avg}
 function discDate(s){const raw=s.releaseDate||s.year||'';if(/^\d{4}$/.test(raw))return raw;const iso=String(raw).match(/^\d{4}-\d{2}-\d{2}/)?.[0];if(!iso)return raw||'release date unavailable';const d=new Date(iso+'T12:00:00Z');return isNaN(d)?iso:d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}
 function collectionAlbum(s,i,score,scale=10,withBar=false){return `<div class="collection-album${withBar&&score!==null?' collection-album--bar':''}"><span class="collection-rank">${i===null?'—':String(i+1).padStart(2,'0')}</span>${collectionArt(s)}<div><div class="collection-title">${esc(s.title||'untitled')}</div><div class="fs-12 muted">${esc(withBar?discDate(s):[s.artist,s.year].filter(Boolean).join(' · '))}</div>${withBar&&score!==null?`<div class="collection-bar"><i style="width:${Math.max(0,Math.min(100,score/scale*100))}%;background:${ratingColor(score,scale)}"></i></div>`:''}</div>${score===null?'<span class="fs-12 muted">not rated</span>':`<span class="collection-score cmp-score" style="color:${ratingColor(score,scale)}">${ratingNumber(score,2,(withBar?"disc:":"collection-top:")+cmpKey(s)+":"+scale,scale)} <small class="fs-12 muted">/ ${scale}</small></span>`}</div>`}
 function renderCollection(items){
- $('#openTasteMap').disabled=false;
  const list=(items||[]).filter(s=>s.tracks?.length),top=[...list].sort((a,b)=>collectionScore(b)-collectionScore(a)).slice(0,3);$('#collectionTop').innerHTML=top.length?top.map((s,i)=>collectionAlbum(s,i,collectionScore(s))).join(''):'<p class="fs-12 muted">Rate an album to see your top rankings here.</p>';
  const topTracks=list.flatMap(s=>cmpTracks(s).map(t=>({s,t}))).sort((a,b)=>b.t.score-a.t.score||String(a.t.name).localeCompare(String(b.t.name))).slice(0,5);$('#collectionTopTracks').innerHTML=topTracks.length?topTracks.map(({s,t},i)=>`<div class="collection-album"><span class="collection-rank">${String(i+1).padStart(2,'0')}</span>${collectionArt(s)}<div><div class="collection-title">${esc(t.name)}</div><div class="fs-12 muted">${esc([s.title,s.artist].filter(Boolean).join(' · '))}</div></div><span class="collection-score cmp-score" style="color:${ratingColor(t.score,10)}">${ratingNumber(t.score,2,"top-track:"+cmpKey(s)+":"+t.index+":"+t.name,10)} <small class="fs-12 muted">/ 10</small></span></div>`).join(''):'<p class="fs-12 muted">No rated tracks yet.</p>';
  const bins=Array(11).fill(0);for(const s of list)for(const t of cmpTracks(s))bins[Math.max(0,Math.min(10,Math.round(t.score)))]++;const max=Math.max(1,...bins),total=bins.reduce((a,b)=>a+b,0);$('#distributionCaption').innerHTML=total?`${ratingNumber(total,0,'distribution-total')} track ratings · grouped by nearest whole score /10`:'No track ratings yet.';$('#collectionDistribution').innerHTML=bins.map((n,i)=>`<div class="distribution-row"><span>${i}</span><div class="collection-bar" role="img" aria-label="${i}/10: ${n} tracks"><i style="width:${n/max*100}%;background:${ratingColor(i,10)}"></i></div><span class="distribution-count">${ratingNumber(n,0,"distribution:"+i)} ${n===1?'track':'tracks'}</span></div>`).join('');
@@ -6049,9 +6049,10 @@ syncExportUI();
   try{
     await cloudReady();
     authClient.auth.onAuthStateChange((event,session)=>{handleSessionChange(session)});
-    if(returning&&getSession()){markAuthReturn(false);safeSetHash('#account');showView('account');return}
-    markAuthReturn(false);
   }catch(e){syncError(e)}
+  markAuthReturn(false);
+  // A late SIGNED_IN event refreshes the active account view.
+  if(returning){safeSetHash('#account');showView('account');return}
   showView(['#account','#compare','#settings'].includes(location.hash)?location.hash.slice(1):'ranker');renderDraft();
   try{
     const l=await deezerNew();
