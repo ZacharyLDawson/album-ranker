@@ -233,3 +233,36 @@ test('Google return keeps Account and Taste Map available while Supabase restore
     }
   }
 });
+
+test('overview shows three newest unrated releases per artist and focus reveals the full cached catalogue',()=>{
+  const a=api.makeNode({...album(0,9),artist:'First'}), b=api.makeNode({...album(1,9),artist:'Second'});
+  const original=[a,b];
+  const s={original,nodes:original.slice(),artists:new Map(original.map(n=>[n.artist,[n]])),matched:new Set()};
+  for(const n of original)api.mergeCatalogue(s,n.artist,[
+    ...Array.from({length:7},(_,i)=>({p:'itunes',id:i+1,title:'Missing '+i,releaseDate:String(2010+i),genre:'Rock'})),
+    {...n.source,p:'itunes',id:100}
+  ]);
+  const scope=element('#tmScope'),extras=element('#tmExtras');
+  for(const id of ['#tmGenre','#tmArtist','#tmRating'])element(id).value='';
+  scope.value='';extras.checked=true;
+  const missing=()=>Array.from(api.filtered(s)).filter(n=>n.score===null);
+  assert.equal(s.nodes.length,16);
+  assert.equal(missing().length,6);
+  assert.deepEqual(missing().filter(n=>n.artist==='First').map(n=>n.title),['Missing 6','Missing 5','Missing 4']);
+  api.report(s);
+  assert.equal(element('#tmReport').textContent,'2 rated · 6 unrated releases (up to 3 per artist)');
+  for(const n of original){
+    scope.value=n.artist;
+    assert.equal(missing().length,7);
+    assert.ok(missing().every(m=>m.artist===n.artist));
+    assert.equal(missing().filter(m=>m.recommended).length,1);
+    api.report(s);
+    assert.equal(element('#tmReport').textContent,'1 rated · 7 unrated releases');
+    extras.checked=false;
+    assert.equal(missing().length,0);
+    extras.checked=true;
+  }
+  scope.value='';
+  assert.equal(missing().length,6);
+  assert.equal(s.nodes.length,16);
+});
