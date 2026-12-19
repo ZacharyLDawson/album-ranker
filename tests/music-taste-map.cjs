@@ -26,7 +26,7 @@ const helpers = functions.map(name => {
 });
 const api = vm.runInNewContext([
   ...helpers, html.match(/^const searchSymbols=.*/m)[0],
-  script.replace('return {dismiss,openDemo(){document.body.append(dialog);launch(true)}};', 'return {focusOpacity,demoCollection,demoTitle,makeNode,arrange,filtered,mergeCatalogue,scoreText,report,matchRelease,cleanGenre};'),
+  script.replace('return {dismiss,openDemo(){document.body.append(dialog);launch(true)}};', 'return {focusOpacity,demoCollection,demoTitle,makeNode,arrange,filtered,mergeCatalogue,scoreText,report,matchRelease,cleanGenre,ratingColor,drawScene};'),
   'tasteMap'
 ].join('\n'), { $: element });
 
@@ -45,13 +45,14 @@ test('scripts parse and map controls have unique IDs', () => {
   }
 });
 
-test('normalised ratings, including near-perfect averages, use exact 10 semantics', () => {
+test('normalised ratings use the shared gradient and reserve the perfect score label for 10', () => {
   const perfect = api.makeNode({ ...album(0,5), scaleMax: 5 });
   const near = api.makeNode({ ...album(0), tracks: Array.from({length:50}, (_,i) => ({ rating:i ? 10 : 9.9 })) });
   assert.equal(perfect.score,10);
   assert.equal(api.scoreText(near),'9.99 / 10');
-  assert.notEqual(near.color,perfect.color);
-  assert.equal(near.color,api.makeNode(album(2,9)).color);
+  assert.equal(near.color,api.ratingColor(near.score,10));
+  assert.equal(perfect.color,api.ratingColor(10,10));
+  assert.notEqual(api.makeNode(album(2,9.8)).color,perfect.color);
   assert.ok(perfect.size > near.size && near.size > api.makeNode(album(3,0)).size);
 });
 
@@ -265,4 +266,37 @@ test('overview shows three newest unrated releases per artist and focus reveals 
   scope.value='';
   assert.equal(missing().length,6);
   assert.equal(s.nodes.length,16);
+});
+
+test('map album score colours match the account gradient across both rating scales',()=>{
+  for(const score of [0,2,3.75,5,7.2,9,9.33,9.8,9.99,10]){
+    const expected=api.ratingColor(score,10);
+    assert.equal(api.makeNode(album(0,score)).color,expected);
+    assert.equal(api.makeNode({...album(0,score/2),scaleMax:5}).color,expected);
+  }
+  const graduation=api.makeNode({...album(0),tracks:[{rating:9},{rating:9},{rating:10}]});
+  assert.equal(api.scoreText(graduation),'9.33 / 10');
+  assert.equal(graduation.color,api.ratingColor(28/3,10));
+  assert.notEqual(graduation.color,api.ratingColor(9,10));
+  assert.equal(api.makeNode(album(0),true).color,'');
+});
+
+test('live map glow, album border, rating badge and exported badges use the same shared colour',()=>{
+  const n=api.makeNode(album(0,9.33));
+  const expected=api.ratingColor(9.33,10);
+  element('#tmScope').value='';
+  for(const output of [false,true]){
+    const calls=[];
+    const ctx={
+      setTransform(){},drawImage(){},
+      fillRect(){calls.push({type:'rect',fill:this.fillStyle,shadow:this.shadowColor,blur:this.shadowBlur})},
+      measureText(){return {width:35}},
+      fillText(text){calls.push({type:'text',text,fill:this.fillStyle})}
+    };
+    const s={focus:n,pal:{ring:'neutral'},font:'monospace',tiles:new Map([[n,{image:{},size:2000}]]),pending:new Set(),failed:new Set(),queue:new Map()};
+    api.drawScene(ctx,s,{groups:[],points:[{n,x:0,y:0}]},{x:0,y:0,z:2},1500,1000,1,{},1,output);
+    assert.ok(calls.some(c=>c.type==='rect'&&c.fill===expected));
+    assert.ok(calls.some(c=>c.type==='text'&&c.text==='9.33'&&c.fill===expected));
+    if(!output)assert.ok(calls.some(c=>c.type==='rect'&&c.fill===expected&&c.shadow===expected&&c.blur>0));
+  }
 });
