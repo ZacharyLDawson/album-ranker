@@ -5169,8 +5169,8 @@ const tasteMap=(()=>{
   for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);
   return h>>>0;
  }
- function makeNode(source,extra=false){
-  const score=extra?null:collectionScore(source), key=keyOf(source);
+ function makeNode(source,extra=false,sampleScore){
+  const score=extra?null:(sampleScore??collectionScore(source)), key=keyOf(source);
   return {source,key,score,artist:artistOf(source),title:String(source.title||'Untitled album'),
    genre:genreOf(source),year:yearOf(source),size:extra?48:40+score*4.6,
    color:extra?'':ink(score),query:fold([source.title,source.artist].join(' ')),seed:hash(key)};
@@ -5315,7 +5315,7 @@ const tasteMap=(()=>{
   ui('Empty').hidden=!!list.length;
   ui('Empty').querySelector('p').textContent=s.nodes.length?'No matching albums.':'Save a ranking to start your map.';
   ui('Reset').hidden=!s.nodes.length;
-  ui('Count').textContent=list.length+(list.length===1?' album':' albums');
+  ui('Count').textContent=list.length+(list.length===1?' album':' albums')+(s.demo?' · sample scores':'');
   if(list.some(n=>!n.genre)&&s.artists.size)ui('Count').textContent+=' · genres via discover';
   ui('Announce').textContent=ui('Count').textContent+' by '+s.mode;
   ui('PNG').disabled=ui('Video').disabled=!list.length||!!s.job;
@@ -5518,6 +5518,22 @@ const tasteMap=(()=>{
   }
   add('strong',n.title);
   add('p',[n.artist,n.year,n.genre].filter(Boolean).join(' · '));
+  if(s.demo){
+   add('p',n.score==null?'Unrated demo release':'Sample score · no account changes');
+   const tracksButton=add('button','show tracks');
+   tracksButton.onclick=async()=>{
+    tracksButton.disabled=true;tracksButton.textContent='Loading tracks…';
+    try{
+     const ref=a.id?a:(await itunesSearch(n.title+' '+n.artist)).find(r=>artistKey(r.artist)===artistKey(n.artist)&&demoTitle(r.title)===demoTitle(n.title));
+     if(!ref)throw Error();
+     const result=await lookup(ref);
+     if(!alive(s)||s.focus!==n||!tracksButton.isConnected)return;
+     if(!result.tracks.length||demoTitle(result.title)!==demoTitle(n.title))throw Error();
+     tracksButton.remove();
+     for(const [i,t] of result.tracks.entries())add('div',(i+1)+'. '+t.name).className='tm-track';
+    }catch{tracksButton.textContent='Tracks unavailable · retry';tracksButton.disabled=false}
+   };
+  }else{
   if(n.score==null)add('p',n.recommended?'Latest unrated release by a highly rated artist in your library.':'Another release by '+n.artist+'.');
   const open=add('button',n.score==null?'rate album ↗':'open ranking ↗');open.className='tm-primary';
   const note=add('p');
@@ -5547,6 +5563,7 @@ const tasteMap=(()=>{
     number(add('span',null,row),t.score,1,t.index);
    }
    queueRatingRolls(box);
+  }
   }
   close.focus({preventScroll:true});
   const {w,h}=surface(),compact=window.innerWidth<=760;
@@ -5833,11 +5850,93 @@ const tasteMap=(()=>{
   canvas.width=canvas.height=1;
   for(const id of ['GenreStatus','Artist','Scope','Genre','Detail','SearchList','Tip','Report','Progress','Count','Announce'])ui(id).replaceChildren();
   ui('Search').value='';
+  if(s.demo)location.replace(location.pathname);
  }
- function launch(){
+ // The preview URL uses a separate, read-only collection. The last release in
+ // each row is unrated. Scores are synthetic, never account or community data.
+ function demoCollection(){
+  const rows=[
+   'Hip-Hop/Rap|Kendrick Lamar|2011 Section.80|2012 good kid, m.A.A.d city|2015 To Pimp a Butterfly|2017 DAMN.|2022 Mr. Morale & The Big Steppers|2024 GNX',
+   'Pop|Taylor Swift|2008 Fearless|2010 Speak Now|2012 Red|2014 1989|2020 folklore|2022 Midnights',
+   'Alternative|Radiohead|1993 Pablo Honey|1995 The Bends|1997 OK Computer|2000 Kid A|2007 In Rainbows|2016 A Moon Shaped Pool',
+   'Electronic|Daft Punk|1997 Homework|2001 Discovery|2005 Human After All|2007 Alive 2007|2010 TRON: Legacy|2013 Random Access Memories',
+   'Jazz|Miles Davis|1957 Birth of the Cool|1958 Milestones|1959 Kind of Blue|1960 Sketches of Spain|1969 In a Silent Way|1970 Bitches Brew',
+   'R&B/Soul|The Weeknd|2013 Kiss Land|2015 Beauty Behind the Madness|2016 Starboy|2020 After Hours|2022 Dawn FM|2025 Hurry Up Tomorrow',
+   'Rock|The Beatles|1965 Rubber Soul|1966 Revolver|1967 Sgt. Pepper’s Lonely Hearts Club Band|1968 The Beatles|1969 Abbey Road|1970 Let It Be',
+   'Metal|Metallica|1983 Kill ’Em All|1984 Ride the Lightning|1986 Master of Puppets|1988 …And Justice for All|1991 Metallica|2023 72 Seasons',
+   'Country|Johnny Cash|1957 Johnny Cash with His Hot and Blue Guitar|1968 At Folsom Prison|1969 At San Quentin|1994 American Recordings|1996 Unchained|2002 American IV: The Man Comes Around',
+   'Reggae|Bob Marley & The Wailers|1973 Catch a Fire|1973 Burnin’|1974 Natty Dread|1977 Exodus|1978 Kaya|1980 Uprising',
+   'Latin|Bad Bunny|2018 X 100PRE|2020 YHLQMDLG|2020 EL ÚLTIMO TOUR DEL MUNDO|2022 Un Verano Sin Ti|2023 nadie sabe lo que va a pasar mañana|2025 DeBÍ TiRAR MáS FOToS',
+   'Hip-Hop/Rap|Kanye West|2004 The College Dropout|2005 Late Registration|2007 Graduation|2008 808s & Heartbreak|2013 Yeezus|2018 ye',
+   'Pop|Beyoncé|2003 Dangerously in Love|2006 B’Day|2008 I Am... Sasha Fierce|2011 4|2013 BEYONCÉ|2016 Lemonade',
+   'Electronic|Björk|1993 Debut|1995 Post|1997 Homogenic|2001 Vespertine|2004 Medúlla|2017 Utopia',
+   'Alternative|Arctic Monkeys|2006 Whatever People Say I Am, That’s What I’m Not|2007 Favourite Worst Nightmare|2009 Humbug|2011 Suck It and See|2013 AM|2022 The Car',
+   'Jazz|John Coltrane|1958 Blue Train|1960 Giant Steps|1961 My Favorite Things|1964 Crescent|1965 A Love Supreme|1966 Ascension',
+   'R&B/Soul|Stevie Wonder|1972 Music of My Mind|1972 Talking Book|1973 Innervisions|1974 Fulfillingness’ First Finale|1976 Songs in the Key of Life|1980 Hotter than July',
+   'Rock|Pink Floyd|1971 Meddle|1973 The Dark Side of the Moon|1975 Wish You Were Here|1977 Animals|1979 The Wall|1994 The Division Bell',
+   'Metal|Iron Maiden|1980 Iron Maiden|1982 The Number of the Beast|1983 Piece of Mind|1984 Powerslave|1986 Somewhere in Time|1988 Seventh Son of a Seventh Son',
+   'Country|Dolly Parton|1971 Coat of Many Colors|1974 Jolene|1977 Here You Come Again|1980 9 to 5 and Odd Jobs|1999 The Grass Is Blue|2001 Little Sparrow',
+   'Hip-Hop/Rap|Tyler, The Creator|2011 Goblin|2013 Wolf|2015 Cherry Bomb|2017 Flower Boy|2019 IGOR|2024 CHROMAKOPIA',
+   'Pop|Michael Jackson|1979 Off the Wall|1982 Thriller|1987 Bad|1991 Dangerous|2001 Invincible|2014 Xscape',
+   'Alternative|Gorillaz|2001 Gorillaz|2005 Demon Days|2010 Plastic Beach|2017 Humanz|2018 The Now Now|2023 Cracker Island',
+   'Electronic|The Chemical Brothers|1995 Exit Planet Dust|1997 Dig Your Own Hole|1999 Surrender|2002 Come with Us|2010 Further|2019 No Geography',
+   'R&B/Soul|Sade|1984 Diamond Life|1985 Promise|1988 Stronger Than Pride|1992 Love Deluxe|2000 Lovers Rock|2010 Soldier of Love'
+  ];
+  return rows.flatMap((row,i)=>{
+   const [genre,artist,...albums]=row.split('|');
+   return albums.map((entry,j)=>{
+    const title=entry.slice(5),year=entry.slice(0,4);
+    const sampleScore=j===5?null:j===0&&i%6===0?10:i%4===0?8+hash(entry)%20/10:hash(entry)%100/10;
+    return {title,artist,genre,year,sampleScore,artUrls:[]};
+   });
+  });
+ }
+ function demoTitle(title){
+  return titleId(String(title).replace(/\s*[([](?:deluxe|remaster|expanded|anniversary|super deluxe|original motion picture|bonus track|\d{4} remaster).*$/i,''));
+ }
+ async function demoCovers(s){
+  const cacheKey='slash10_demo_covers_v1',cached=readStorage(cacheKey,{})||{};
+  const groups=new Map();
+  for(const n of s.nodes){
+   const hit=cached[n.key];
+   if(hit&&/^https:\/\/[\w.-]+\.(mzstatic\.com|dzcdn\.net)\//i.test(hit.url)&&['itunes','deezer'].includes(hit.p)&&Number.isSafeInteger(hit.id)){
+    Object.assign(n.source,{p:hit.p,id:hit.id,artUrls:[hit.url]});continue;
+   }
+   if(!groups.has(n.artist))groups.set(n.artist,[]);
+   groups.get(n.artist).push(n);
+  }
+  function match(nodes,rows){
+   if(!alive(s))return;
+   for(const n of nodes){
+    if(n.source.id)continue;
+    const row=rows.find(a=>a.id&&a.art?.[0]&&artistKey(a.artist)===artistKey(n.artist)&&demoTitle(a.title)===demoTitle(n.title));
+    if(!row)continue;
+    Object.assign(n.source,{id:row.id,p:row.p,artUrls:row.art});
+    cached[n.key]={id:row.id,p:row.p,url:row.art[0]};
+    s.failed.delete(n);
+   }
+   requestPaint();
+  }
+  const jobs=[...groups];
+  async function worker(){
+   while(alive(s)&&jobs.length){
+    const [artist,nodes]=jobs.shift();
+    const apple=()=>bounded(getJSON('https://itunes.apple.com/search?media=music&entity=album&limit=200&term='+encodeURIComponent(artist)).then(r=>mapItunesAlbums(r.results)),6000);
+    const deezer=()=>bounded(deezerSearch(artist),5500);
+    const primary=jobs.length%2?apple:deezer;
+    match(nodes,await primary()||[]);
+    if(alive(s)&&nodes.some(n=>!n.source.id))match(nodes,await (primary===apple?deezer:apple)()||[]);
+    if(alive(s))writeStorage(cacheKey,cached);
+   }
+  }
+  await Promise.all(Array.from({length:4},worker));
+ }
+ function launch(demo=false){
   if(session)return;
-  const original=cachedAccountList.filter(a=>Array.isArray(a.tracks)&&a.tracks.length).map(a=>makeNode(a));
-  const s=session={uid:getSession()?.id,original,nodes:original.slice(),artists:new Map(),matched:new Set(),tried:new Set(),
+  const samples=demo?demoCollection():[];
+  const original=demo?samples.filter(a=>a.sampleScore!==null).map(a=>makeNode(a,false,a.sampleScore)):
+   cachedAccountList.filter(a=>Array.isArray(a.tracks)&&a.tracks.length).map(a=>makeNode(a));
+  const s=session={demo,uid:getSession()?.id,original,nodes:original.slice(),artists:new Map(),matched:new Set(),tried:new Set(),
    pointers:new Map(),tiles:new Map(),queue:new Map(),pending:new Set(),failed:new Set(),pixels:0,tick:0,visible:[],
    pal:palette(),font:getComputedStyle(document.body).fontFamily,reduced:motionReduced()};
   for(const n of original){
@@ -5845,11 +5944,20 @@ const tasteMap=(()=>{
    if(!s.artists.has(n.artist))s.artists.set(n.artist,[]);
    s.artists.get(n.artist).push(n);
   }
-  for(const name of s.artists.keys()){
+  if(demo){
+   for(const a of samples.filter(a=>a.sampleScore===null)){
+    const n=makeNode(a,true),rated=s.artists.get(a.artist);
+    n.recommended=rated.reduce((sum,r)=>sum+r.score,0)/rated.length>=8;
+    s.nodes.push(n);s.matched.add(a.artist);
+   }
+   ui('Heading').textContent='/10 demo';
+   ui('Discover').querySelector('p').textContent='Select an artist to isolate their unrated release. Scores are simulated.';
+   ui('Lookup').hidden=ui('FindGenres').hidden=true;
+  }else for(const name of s.artists.keys()){
    const cached=discCatalogueCache.get(catalogueKey(s,name));
    if(cached){mergeCatalogue(s,name,cached.rows);s.tried.add(name)}
   }
-  s.genreStore='slash10_map_genres_v1_'+(s.uid||'guest');
+  s.genreStore=demo?'slash10_demo_genres':'slash10_map_genres_v1_'+(s.uid||'guest');
   const savedGenres=readStorage(s.genreStore,[]);
   s.genreCache=new Map(Array.isArray(savedGenres)?savedGenres.filter(row=>Array.isArray(row)&&row.length===2):[]);
   s.checkedGenres=new Set();s.nextApple=0;s.lastGenreUpdate=0;
@@ -5867,13 +5975,14 @@ const tasteMap=(()=>{
    const next=surface();
    if(next.w!==dims.w||next.h!==dims.h){dims=next;const selected=s.focus;reflow(s);if(selected&&s.pane==='Detail')reveal(selected)}
   });observer.observe(canvas);
-  void enrichGenres(s);
+  if(demo)void demoCovers(s);else void enrichGenres(s);
  }
  dialog.oncancel=e=>{e.preventDefault();if(session?.pane){pane();canvas.focus()}else dismiss()};
  dialog.onclose=()=>{if(!dialog.open)dismiss()};
  ui('Close').onclick=dismiss;
- $('#openTasteMap').onclick=launch;
- return {dismiss};
+ $('#openTasteMap').onclick=()=>launch();
+ return {dismiss,openDemo(){document.body.append(dialog);launch(true)}};
+
 })();
 
 /* ---------- Boot ---------- */
@@ -5882,6 +5991,9 @@ syncAudioUI();
 syncExportUI();
 (async()=>{
   const returning=hasAuthReturn()||location.hash.includes('access_token=')||new URLSearchParams(location.search).has('code');
+  if(!returning&&new URLSearchParams(location.search).get('demo')==='map'){
+    tasteMap.openDemo();return;
+  }
   try{
     await cloudReady();
     authClient.auth.onAuthStateChange((event,session)=>{handleSessionChange(session)});
