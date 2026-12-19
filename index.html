@@ -5043,8 +5043,6 @@ const tasteMap=(()=>{
  const compare=(a,b)=>a<b?-1:a>b?1:0;
  const keyOf=s=>JSON.stringify([s.artist||'',s.title||'']);
  const scoreText=n=>n.score==null?(n.recommended?'★ recommended':'unrated'):Math.min(n.score<10?9.99:10,n.score).toFixed(2)+' / 10';
- // The shared gradient interpolates into violet above 9. Keep the green stop up to a true 10.
- const ink=v=>ratingColor(v===10?10:Math.min(9,v),10);
  const byScore=(a,b)=>(b.score??-1)-(a.score??-1)||compare(a.key,b.key);
  // Look up album genres independently of artist discographies. Collaborations
  // can have their own artist IDs and may be absent from either solo catalogue.
@@ -5182,7 +5180,7 @@ const tasteMap=(()=>{
   const score=extra?null:(sampleScore??collectionScore(source)), key=keyOf(source);
   return {source,key,score,artist:artistOf(source),title:String(source.title||'Untitled album'),
    genre:genreOf(source),year:yearOf(source),size:extra?48:40+score*4.6,
-   color:extra?'':ink(score),query:fold([source.title,source.artist].join(' ')),seed:hash(key)};
+   color:extra?'':ratingColor(score,10),query:fold([source.title,source.artist].join(' ')),seed:hash(key)};
  }
  function groupName(n,mode){
   if(mode==='artist')return n.artist;
@@ -5546,12 +5544,12 @@ const tasteMap=(()=>{
   const head=add('header'),score=add('span',scoreText(n),head),close=add('button','×',head);
   close.className='tm-x';close.setAttribute('aria-label','Close album details');
   close.onclick=()=>{pane();canvas.focus()};
-  const number=(host,v,digits,key)=>{
-   host.className='tm-score';host.style.color=ink(v);
+  const number=(host,v,digits,key,color=ratingColor(v,10))=>{
+   host.className='tm-score';host.style.color=color;
    host.innerHTML=ratingNumber(v,digits,'tm:'+n.key+':'+key);
   };
   if(n.score!=null){
-   number(score,Math.min(n.score<10?9.99:10,n.score),2,'album');score.append(' / 10');
+   number(score,Math.min(n.score<10?9.99:10,n.score),2,'album',n.color);score.append(' / 10');
   }
   const urls=artwork(n,640);
   if(urls.length){
@@ -5684,7 +5682,10 @@ const tasteMap=(()=>{
  function showTip(n,pt){
   const s=session,tip=ui('Tip');s.hover=n;tip.hidden=!n;canvas.style.cursor=n?'pointer':'grab';
   if(n){
-   tip.textContent=n.title+'\n'+n.artist+' · '+scoreText(n);
+   tip.textContent=n.title+'\n'+n.artist+' · ';
+   const score=document.createElement('span');score.textContent=scoreText(n);
+   if(n.color)score.style.color=n.color;
+   tip.append(score);
    const {w,h}=surface();
    tip.style.left=clamp(pt.x+w/2+16,4,w-tip.offsetWidth-4)+'px';
    tip.style.top=clamp(pt.y+h/2+16,4,h-tip.offsetHeight-4)+'px';
