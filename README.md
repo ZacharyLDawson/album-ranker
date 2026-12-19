@@ -16,6 +16,7 @@ Rate your favourite albums, compare rankings and create shareable videos and ima
 - **Audio editing:** Loop a preview or upload audio, adjust the waveform, playback position, clip boundaries and independent fades.
 - **Ranking exports:** Animated videos targeting 60 fps (MP4 / WebM) and PNG photos, from 720p to 4K, with 16:9, 9:16 TikTok-safe and 1:1 formats, nine render styles, custom backgrounds and optional spinning vinyl.
 - **Album comparisons:** Side-by-side album and track scores, a zoomable and pannable collection explorer with desktop and mobile controls, statistics, sorting and customisable PNG exports with optional statistics.
+- **Taste Map** — Explore your saved albums by genre, artist, rating or year, focus on one artist, discover unrated releases and export your map.
 - **Discography rankings:** Rank an artist's albums from your collection, discover unrated releases with session caching, switch between /10 and /5, and export custom discography photos.
 - **Sharing:** Preview, download or create share links for exports, with social embeds, estimated file sizes and adaptive video compression.
 - **My rankings:** Google or email sign-in, cloud synchronisation, favourites, search, sorting, highest-rated albums and tracks, and rating distributions.
