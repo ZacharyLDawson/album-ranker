@@ -26,7 +26,7 @@ const helpers = functions.map(name => {
 });
 const api = vm.runInNewContext([
   ...helpers, html.match(/^const searchSymbols=.*/m)[0],
-  script.replace('return {dismiss};', 'return {makeNode,arrange,filtered,mergeCatalogue,scoreText};'),
+  script.replace('return {dismiss};', 'return {makeNode,arrange,filtered,mergeCatalogue,scoreText,report};'),
   'tasteMap'
 ].join('\n'), { $: element });
 
@@ -95,4 +95,35 @@ test('catalogue enrichment preserves saved data and never scores missing release
   assert.equal(api.filtered(s).length,1);
   element('#tmExtras').checked=false;
   assert.equal(api.filtered(s).length,0);
+});
+
+test('Discover scopes cached unrated releases and counts without losing other artists', () => {
+  const original = ['Kanye West','The Beatles','Third artist'].map((artist,i) =>
+    api.makeNode({ ...album(i,9), artist }));
+  const s = { original, nodes:original.slice(), artists:new Map(), matched:new Set() };
+  for (const n of original) {
+    s.artists.set(n.artist,[n]);
+    api.mergeCatalogue(s,n.artist,Array.from({length:n.artist==='Kanye West'?2:1}, (_,i) =>
+      ({p:'itunes',id:i+1,title:'Missing '+i,releaseDate:'2022',genre:'Rock'})));
+  }
+  element('#tmGenre').value='';
+  element('#tmExtras').checked=true;
+  element('#tmRating').value='new';
+  const scope=element('#tmScope');
+  assert.equal(api.filtered(s).length,4);
+  scope.value='Kanye West';
+  assert.deepEqual(Array.from(api.filtered(s), n=>n.artist),['Kanye West','Kanye West']);
+  api.report(s,'Artist already checked. ');
+  assert.equal(element('#tmReport').textContent,'Artist already checked. 2 unrated releases');
+  scope.value='The Beatles';
+  assert.equal(api.filtered(s).length,1);
+  api.report(s);
+  assert.equal(element('#tmReport').textContent,'1 unrated release');
+  element('#tmRating').value='';
+  assert.equal(api.filtered(s).length,original.length+1);
+  element('#tmExtras').checked=false;
+  assert.equal(api.filtered(s).length,original.length);
+  element('#tmExtras').checked=true;
+  scope.value='';
+  assert.equal(api.filtered(s).length,original.length+4);
 });
